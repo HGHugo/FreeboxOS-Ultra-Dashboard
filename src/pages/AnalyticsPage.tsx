@@ -39,6 +39,7 @@ import { useLanStore } from '../stores/lanStore';
 import { useUptimeStore } from '../stores/uptimeStore';
 import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 import { formatSpeed, formatBitrate } from '../utils/constants';
+import { DEVICE_TYPE_LABELS } from '../utils/deviceTypes';
 import type { SystemSensor, SystemFan } from '../types/api';
 
 type TimeRange = '1h' | '6h' | '24h' | '7d';
@@ -281,19 +282,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
     const typeCount: Record<string, number> = {};
     devices.forEach(device => {
       const type = device.type || 'other';
-      // Map device type to French label
-      const typeLabels: Record<string, string> = {
-        phone: 'Téléphone',
-        tablet: 'Tablette',
-        laptop: 'Ordinateur portable',
-        desktop: 'Ordinateur',
-        tv: 'TV/Multimédia',
-        car: 'Voiture',
-        repeater: 'Répéteur',
-        iot: 'IoT',
-        other: 'Autre'
-      };
-      const label = typeLabels[type] || 'Autre';
+      const label = DEVICE_TYPE_LABELS[type] || 'Autre';
       typeCount[label] = (typeCount[label] || 0) + 1;
     });
     return Object.entries(typeCount).map(([name, value]) => ({ name, value }));

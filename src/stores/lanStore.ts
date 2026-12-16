@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { API_ROUTES } from '../utils/constants';
+import { classifyDeviceType } from '../utils/deviceTypes';
 import type { LanHost } from '../types/api';
 import type { Device } from '../types';
 
@@ -13,32 +14,6 @@ interface LanState {
   fetchDevices: () => Promise<void>;
   wakeOnLan: (mac: string, interfaceName?: string) => Promise<boolean>;
 }
-
-// Map host type to device type
-const mapHostType = (hostType: string): Device['type'] => {
-  const typeMap: Record<string, Device['type']> = {
-    smartphone: 'phone',
-    phone: 'phone',
-    tablet: 'tablet',
-    laptop: 'laptop',
-    computer: 'desktop',
-    workstation: 'desktop',
-    desktop: 'desktop',
-    multimedia: 'tv',
-    tv: 'tv',
-    television: 'tv',
-    gaming_console: 'tv',
-    networking_device: 'repeater',
-    freebox_wifi: 'repeater',
-    repeater: 'repeater',
-    wifi_repeater: 'repeater',
-    freebox_repeater: 'repeater',
-    printer: 'iot',
-    car: 'car',
-    other: 'other'
-  };
-  return typeMap[hostType?.toLowerCase()] || 'other';
-};
 
 export const useLanStore = create<LanState>((set, get) => ({
   devices: [],
@@ -93,11 +68,17 @@ export const useLanStore = create<LanState>((set, get) => ({
             : undefined;
 
           const isRepeater = Boolean(host.is_repeater);
+          const name = host.primary_name || host.vendor_name || 'Unknown Device';
 
           return {
             id: host.id,
-            name: host.primary_name || host.vendor_name || 'Unknown Device',
-            type: isRepeater ? 'repeater' : mapHostType(host.host_type),
+            name,
+            type: classifyDeviceType({
+              hostType: host.host_type,
+              name: host.primary_name || host.default_name,
+              vendor: host.vendor_name,
+              isRepeater,
+            }),
             connection: connectionType,
             speedDown: Math.round(speedDown * 10) / 10,
             speedUp: Math.round(speedUp * 10) / 10,

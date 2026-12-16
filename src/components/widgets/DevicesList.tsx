@@ -1,51 +1,17 @@
 import React from 'react';
 import {
-  Smartphone,
-  Laptop,
-  Monitor,
-  Tv,
-  Globe,
-  Tablet,
-  Car,
-  Wifi,
   Cable,
   Signal,
   ArrowDown,
   ArrowUp
 } from 'lucide-react';
+import { DeviceTypeIcon } from '../ui/DeviceTypeIcon';
 import type { Device } from '../../types';
 
 interface DevicesListProps {
   devices: Device[];
   onDeviceClick?: (device: Device) => void;
 }
-
-const DeviceIcon: React.FC<{ type: Device['type']; active?: boolean }> = ({
-  type,
-  active = true
-}) => {
-  const iconProps = { size: 18, className: active ? 'text-gray-300' : 'text-gray-600' };
-
-  switch (type) {
-    case 'phone':
-      return <Smartphone {...iconProps} />;
-    case 'tablet':
-      return <Tablet {...iconProps} />;
-    case 'laptop':
-      return <Laptop {...iconProps} />;
-    case 'desktop':
-      return <Monitor {...iconProps} />;
-    case 'tv':
-      return <Tv {...iconProps} />;
-    case 'car':
-      return <Car {...iconProps} />;
-    case 'repeater':
-      return <Wifi {...iconProps} />;
-    case 'iot':
-    default:
-      return <Globe {...iconProps} />;
-  }
-};
 
 export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick }) => {
   const activeDevices = devices.filter(d => d.active);
@@ -100,7 +66,12 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
                 p-2 rounded-lg
                 ${dev.active ? 'bg-[#252525]' : 'bg-[#1a1a1a]'}
               `}>
-                <DeviceIcon type={dev.type} active={dev.active} />
+                <DeviceTypeIcon
+                  type={dev.type}
+                  isRepeater={dev.isRepeater}
+                  active={dev.active}
+                  size={18}
+                />
               </div>
               <div className="flex flex-col min-w-0">
                 <span className={`text-sm font-medium truncate ${dev.active ? 'text-gray-200' : 'text-gray-500'}`}>
