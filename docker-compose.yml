@@ -22,7 +22,7 @@
 
 services:
   freebox-dashboard:
-    image: ghcr.io/hghugo/freeboxos-ultra-dashboard:latest
+    image: ghcr.io/jeanflo/freeboxos-ultra-dashboard:latest
     container_name: freebox-dashboard
     restart: unless-stopped
 
@@ -32,6 +32,7 @@ services:
 
     # Environment configuration
     environment:
+      - VITE_LOGO_DEV_TOKEN=${VITE_LOGO_DEV_TOKEN:-}
       - NODE_ENV=production
       - PORT=3000
       - FREEBOX_HOST=${FREEBOX_HOST:-mafreebox.freebox.fr}

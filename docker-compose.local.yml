@@ -29,12 +29,11 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        - VITE_LOGO_DEV_TOKEN=${VITE_LOGO_DEV_TOKEN:-}
     container_name: freebox-dashboard-local
     ports:
       - "${DASHBOARD_PORT:-7505}:3000"
     environment:
+      - VITE_LOGO_DEV_TOKEN=${VITE_LOGO_DEV_TOKEN:-}
       - NODE_ENV=production
       - PORT=3000
       - FREEBOX_HOST=${FREEBOX_HOST:-mafreebox.freebox.fr}

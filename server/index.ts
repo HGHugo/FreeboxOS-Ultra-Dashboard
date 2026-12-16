@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
+import { readFileSync } from 'node:fs';
+import { publicLogoToken } from '../src/utils/logoDev.js';
 import cors from 'cors';
 import path from 'path';
 import http from 'http';
@@ -79,7 +81,18 @@ app.get('/api/health', (_req, res) => {
 // IMPORTANT: Must be BEFORE error handler for SPA fallback to work
 if (process.env.NODE_ENV === 'production') {
   const distPath = path.join(__dirname, '..', 'dist');
-  app.use(express.static(distPath));
+  // Read once per container. An explicit empty value disables a baked-in key.
+  const runtimeToken = process.env.VITE_LOGO_DEV_TOKEN;
+  const template = readFileSync(path.join(distPath, 'index.html'), 'utf8');
+  const html = runtimeToken === undefined ? template : template.replace(
+    '</head>',
+    `<meta name="logo-dev-token" content="${publicLogoToken(runtimeToken)}"></head>`
+  );
+  const serveDashboard = (_req: express.Request, res: express.Response) => {
+    res.set('Cache-Control', 'no-cache').type('html').send(html);
+  };
+  app.get(['/', '/index.html'], serveDashboard);
+  app.use(express.static(distPath, { index: false }));
 
   // SPA fallback - serve index.html for all non-API routes
   // Express 5 requires named wildcards, use middleware instead for compatibility
@@ -88,7 +101,7 @@ if (process.env.NODE_ENV === 'production') {
     if (req.path.startsWith('/api/') || req.path.startsWith('/ws/')) {
       return next();
     }
-    res.sendFile(path.join(distPath, 'index.html'));
+    serveDashboard(req, res);
   });
 }
 

@@ -22,6 +22,7 @@ services:
       - "${DASHBOARD_PORT:-3000}:${DASHBOARD_PORT:-3000}"  # Vite dev server (frontend)
       - "${SERVER_PORT:-3001}:${SERVER_PORT:-3001}"        # API server (backend)
     environment:
+      - VITE_LOGO_DEV_TOKEN=${VITE_LOGO_DEV_TOKEN:-}
       - NODE_ENV=development
       - FREEBOX_HOST=${FREEBOX_HOST:-mafreebox.freebox.fr}
       - FREEBOX_TOKEN_FILE=/app/data/freebox_token.json

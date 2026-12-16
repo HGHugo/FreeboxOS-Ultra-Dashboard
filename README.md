@@ -119,7 +119,7 @@ Les modifications de fichiers sources sont automatiquement detectees et applique
 
 ```bash
 # Cloner le depot
-git clone https://github.com/HGHugo/FreeboxOS-Ultra-Dashboard.git
+git clone https://github.com/jeanflo/FreeboxOS-Ultra-Dashboard.git
 cd FreeboxOS-Ultra-Dashboard
 
 # Lancer avec l'image pre-construite (PRODUCTION)
@@ -344,7 +344,18 @@ La page **Visualisation Reseau** peut afficher les logos des marques (Apple, Sam
 VITE_LOGO_DEV_TOKEN=pk_votre_cle_ici
 ```
 
-4. Redemarrez l'application
+4. Avec Docker Compose, utilisez l’image du fork qui contient cette modification. Après sa publication, lancez ces commandes depuis le dossier du fichier Compose.
+
+```bash
+docker compose pull freebox-dashboard
+docker compose up -d --force-recreate freebox-dashboard
+```
+
+Pour tester depuis les sources avant publication, utilisez `docker compose -f docker-compose.local.yml up -d --build freebox-dashboard`. Pour changer la clé par la suite, recréez le conteneur avec le même fichier Compose, sans reconstruire l’image. Un simple `restart` ne recharge pas les variables du fichier `.env`. Actualisez ensuite la page réseau.
+
+Avec un fichier Compose personnalisé, ajoutez `VITE_LOGO_DEV_TOKEN=${VITE_LOGO_DEV_TOKEN:-}` à la liste `environment` du service `freebox-dashboard`. En développement sans Docker, relancez `npm run dev`.
+
+La clé publique est visible dans le navigateur. Utilisez uniquement une clé publique `pk_`, jamais une clé secrète `sk_`.
 
 ### Sans logos
 
@@ -356,7 +367,7 @@ Si aucune cle API n'est configuree (`VITE_LOGO_DEV_TOKEN` vide ou absent), la vi
 
 ```bash
 # Cloner le depot
-git clone https://github.com/HGHugo/FreeboxOS-Ultra-Dashboard.git
+git clone https://github.com/jeanflo/FreeboxOS-Ultra-Dashboard.git
 cd FreeboxOS-Ultra-Dashboard
 
 # Installer les dependances

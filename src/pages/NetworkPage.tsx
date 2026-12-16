@@ -11,6 +11,7 @@ import {
   ZoomOut,
   Maximize
 } from 'lucide-react';
+import { logoUrl as buildLogoUrl, publicLogoToken } from '../utils/logoDev';
 import { useLanStore } from '../stores/lanStore';
 import { useConnectionStore } from '../stores/connectionStore';
 import { useCapabilitiesStore } from '../stores/capabilitiesStore';
@@ -39,11 +40,11 @@ const ZOOM_STEP = 0.15;
 const ZOOM_WHEEL_FACTOR = 0.001;
 
 // ──── logo.dev integration ────
-const LOGO_DEV_PUBLIC_KEY = import.meta.env.VITE_LOGO_DEV_TOKEN || '';
-const logoUrl = (domain: string, light = false) =>
-  LOGO_DEV_PUBLIC_KEY
-    ? `https://img.logo.dev/${domain}?token=${LOGO_DEV_PUBLIC_KEY}&format=png${light ? '&theme=dark' : ''}`
-    : '';
+const token = publicLogoToken(
+  document.querySelector<HTMLMetaElement>('meta[name="logo-dev-token"]')?.content
+    ?? import.meta.env.VITE_LOGO_DEV_TOKEN
+);
+const logoUrl = (domain: string, light = false) => buildLogoUrl(token, domain, light);
 
 // Domains that look better with theme=light (dark logos on dark bg)
 const LIGHT_THEME_DOMAINS = new Set(['apple.com', 'samsung.com']);
