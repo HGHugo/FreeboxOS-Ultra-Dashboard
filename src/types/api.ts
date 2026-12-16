@@ -234,6 +234,7 @@ export interface LanHost {
   interface?: string;
   access_point?: LanHostAccessPoint;
   is_repeater?: boolean;
+  repeater_id?: number;
   parent_id?: string;
   rate_down?: number; // exact bytes/s (Freebox -> host, client download)
   rate_up?: number;   // exact bytes/s (host -> Freebox, client upload)

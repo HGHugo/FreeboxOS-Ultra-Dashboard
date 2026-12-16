@@ -8,7 +8,7 @@ import {
   type WifiBssLike,
   type WifiStationWithBandLike,
 } from '../wifiBandUtils.js';
-import type { FreeboxRepeater, RawLanHost } from '../repeaterTopology.js';
+import { enrichHostsWithRepeaterTopology, type FreeboxRepeater, type RawLanHost } from '../repeaterTopology.js';
 
 function makeHost(
   overrides: Partial<RawLanHost> & { id: string; mac?: string }
@@ -222,5 +222,42 @@ describe('countWifiDevicesByBand', () => {
     });
     assert.deepEqual(non6ghz.devicesByBand, { '2g4': 3, '5g': 3, '6g': 0 });
     assert.equal(non6ghz.wifiDeviceCount, 6);
+  });
+});
+
+describe('Repeater uplink', () => {
+  const main_mac = 'AA:BB:CC:DD:EE:01';
+  const mac = 'AA:BB:CC:DD:EE:02';
+  const host = makeHost({ id: 'rep', access_point: { connectivity_type: 'ethernet' } });
+  const rep = { id: 0, main_mac, connection: 'connected' };
+
+  it('uses the Wi-Fi radio MAC even if LAN reports Ethernet', () => {
+    const repeaters = [{ ...rep, backhaul: [{ type: 'eth', mac: main_mac }, { type: 'wifi', mac }] }];
+    const [result] = enrichHostsWithWifiBand(enrichHostsWithRepeaterTopology([host], repeaters), {
+      repeaters, wifiStations: [{ mac, signal: -57, apBand: '5g' }],
+    });
+    assert.equal(result.repeater_id, 0);
+    assert.equal(result.access_point?.connectivity_type, 'wifi');
+    assert.equal(result.access_point?.wifi_information?.signal, -57);
+    assert.equal(result.access_point?.wifi_information?.band, '5g');
+  });
+
+  it('preserves a wired uplink when the radio is inactive', () => {
+    const repeaters = [{ ...rep, backhaul: [{ type: 'eth' }, { type: 'wifi', active: false, signal: -55 }] }];
+    const [result] = enrichHostsWithWifiBand(enrichHostsWithRepeaterTopology([host], repeaters), { repeaters });
+    assert.equal(result.access_point?.connectivity_type, 'ethernet');
+    assert.equal(result.access_point?.wifi_information, undefined);
+  });
+
+  it('handles a synthetic repeater with no LAN record or station band', () => {
+    const repeaters = [{ ...rep, backhaul: [{ type: 'wifi', rssi: -63 }] }];
+    const [result] = enrichHostsWithWifiBand(enrichHostsWithRepeaterTopology<RawLanHost>([], repeaters), { repeaters });
+    assert.equal(result.repeater_id, 0);
+    assert.equal(result.access_point?.wifi_information?.signal, -63);
+  });
+
+  it('does not infer a cable or invent a signal for missing data', () => {
+    const [result] = enrichHostsWithWifiBand(enrichHostsWithRepeaterTopology<RawLanHost>([], [rep]), { repeaters: [rep] });
+    assert.equal(result.access_point, undefined);
   });
 });

@@ -395,6 +395,15 @@ router.get('/devices/:interface', asyncHandler(async (req, res) => {
 }));
 
 // POST /api/lan/wol - Wake on LAN
+router.post('/repeaters/:id/reboot', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 0 || String(id) !== req.params.id) {
+    throw createError('Identifiant de répéteur invalide', 400, 'INVALID_REPEATER');
+  }
+  const result = await freeboxApi.rebootRepeater(id);
+  res.status(result.success ? 200 : 502).json(result);
+}));
+
 router.post('/wol', asyncHandler(async (req, res) => {
   const { interface: interfaceName, mac, password } = req.body;
 

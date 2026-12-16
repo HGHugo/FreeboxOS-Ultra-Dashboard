@@ -1,3 +1,4 @@
+import { repeaterLink, useRepeaterModal } from '../modals/RepeaterModal';
 import React from 'react';
 import {
   Cable,
@@ -15,6 +16,7 @@ interface DevicesListProps {
 }
 
 export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick }) => {
+  const { openRepeater, modal } = useRepeaterModal(devices);
   const activeDevices = devices.filter(d => d.active);
   const inactiveDevices = devices.filter(d => !d.active);
   const allDevices = [...activeDevices, ...inactiveDevices];
@@ -28,6 +30,7 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
 
   return (
     <div className="space-y-2">
+      {modal}
       {/* Header */}
       <div className="flex justify-between text-xs px-1 mb-3">
         <span className="text-emerald-400 font-medium">
@@ -54,7 +57,15 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
           return (
           <div
             key={dev.id}
-            onClick={() => onDeviceClick?.(dev)}
+            onClick={() => dev.isRepeater ? openRepeater(dev.id) : onDeviceClick?.(dev)}
+            role={dev.isRepeater ? 'button' : undefined}
+            tabIndex={dev.isRepeater ? 0 : undefined}
+            onKeyDown={e => {
+              if (dev.isRepeater && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                openRepeater(dev.id);
+              }
+            }}
             className={`
               flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer
               ${dev.active
@@ -117,16 +128,16 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
                 )}
                 {/* Connection type badge */}
                 <div className={`flex items-center gap-1 px-2 py-1 rounded text-xs ${
-                  dev.connection === 'wifi'
+                  dev.connection === 'unknown' ? 'text-gray-400' : dev.connection === 'wifi'
                     ? 'bg-blue-500/10 text-blue-400'
                     : 'bg-emerald-500/10 text-emerald-400'
                 }`}>
-                  {dev.connection === 'wifi' ? (
+                  {dev.connection === 'unknown' ? null : dev.connection === 'wifi' ? (
                     <Signal size={12} />
                   ) : (
                     <Cable size={12} />
                   )}
-                  <span>{dev.connection === 'wifi' ? 'WiFi' : 'Eth'}</span>
+                  <span>{dev.isRepeater ? repeaterLink(dev) : dev.connection === 'wifi' ? 'WiFi' : 'Eth'}</span>
                 </div>
               </div>
             ) : (

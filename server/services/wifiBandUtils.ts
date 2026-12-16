@@ -191,9 +191,43 @@ export function enrichHostsWithWifiBand<T extends RawLanHost>(
     }
   }
 
+  const repeaters = new Map(sources.repeaters?.map(rep => [rep.id, rep]));
   return hosts.map((host) => {
     const mac = normalizeMac(host.l2ident?.id);
     const stationEntry = mac ? stationByMac.get(mac) : undefined;
+    if (host.is_repeater) {
+      const rep = repeaters.get(host.repeater_id);
+      const links = (rep?.backhaul ?? []).filter(l => l.active !== false && l.connected !== false);
+      const live = links.filter(l => l.active || l.connected);
+      const candidates = live.length ? live : links;
+      const station = candidates.map(l => stationByMac.get(normalizeMac(l.mac)))
+        .find(Boolean) ?? stationEntry ?? stationByMac.get(normalizeMac(rep?.main_mac));
+      const ap = host.access_point;
+      const info = ap?.wifi_information;
+      const wifi = candidates.find(l => /^(wi-?fi|wlan|wireless)/i.test(l.type ?? ''));
+      const wired = candidates.some(l => /^(eth|ethernet)$/i.test(l.type ?? ''));
+      const signal = [wifi?.signal, wifi?.rssi, station?.signal, info?.signal]
+        .find(v => Number.isFinite(v) && v < 0 && v >= -127);
+      // A LAN bridge may be labelled Ethernet even when its radio is associated.
+      const connection = wired && !wifi && live.length ? 'ethernet'
+        : wifi || station || signal != null || info?.band || info?.bssid ? 'wifi'
+        : wired ? 'ethernet'
+        : ap?.connectivity_type;
+      if (connection === 'ethernet' || connection === 'eth') {
+        return { ...host, access_point: { ...ap, connectivity_type: 'ethernet', wifi_information: undefined } };
+      }
+      if (connection !== 'wifi') return host;
+      return {
+        ...host,
+        access_point: {
+          ...ap, connectivity_type: 'wifi',
+          wifi_information: {
+            ...info, signal,
+            band: wifi?.band ?? (station?.band ? bandKeyToRawBand(station.band) : info?.band),
+          },
+        },
+      };
+    }
     const isWifiHost = host.access_point?.connectivity_type === 'wifi';
 
     if (!isWifiHost && !stationEntry) {

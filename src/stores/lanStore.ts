@@ -51,9 +51,9 @@ export const useLanStore = create<LanState>((set, get) => ({
 
             const mac = host.l2ident?.id;
 
-            // Get connection type from access_point.connectivity_type (most reliable)
-            const connectionType: 'wifi' | 'ethernet' =
-              host.access_point?.connectivity_type === 'wifi' ? 'wifi' : 'ethernet';
+            const link = host.access_point?.connectivity_type;
+            const connectionType = link === 'wifi' ? 'wifi'
+              : host.is_repeater && link !== 'ethernet' ? 'unknown' : 'ethernet';
 
             const isActive = Boolean(host.active && host.reachable);
 
@@ -122,6 +122,7 @@ export const useLanStore = create<LanState>((set, get) => ({
               ip: ipv4?.addr,
               vendor: host.vendor_name,
               isRepeater,
+              repeaterId: host.repeater_id,
               parentId: host.parent_id,
               accessPoint
             };

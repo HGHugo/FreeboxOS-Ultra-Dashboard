@@ -35,7 +35,7 @@ export interface Device {
   id: string;
   name: string;
   type: DeviceType;
-  connection: 'ethernet' | 'wifi';
+  connection: 'ethernet' | 'wifi' | 'unknown';
   speedDown: number;
   speedUp: number;
   rateDown?: number;  // exact bytes/s (client download)
@@ -45,6 +45,7 @@ export interface Device {
   ip?: string;
   vendor?: string;
   isRepeater?: boolean;
+  repeaterId?: number;
   parentId?: string;
   accessPoint?: {
     type?: 'gateway' | 'repeater';

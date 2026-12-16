@@ -1,5 +1,10 @@
 export interface RepeaterBackhaulEntry {
   type?: string;
+  active?: boolean;
+  connected?: boolean;
+  band?: string;
+  signal?: number;
+  rssi?: number;
   mac?: string;
   bssid?: string;
 }
@@ -64,6 +69,7 @@ export interface RawLanHost {
     };
   };
   is_repeater?: boolean;
+  repeater_id?: number;
   parent_id?: string;
   [key: string]: unknown;
 }
@@ -791,6 +797,15 @@ export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
     }
   }
 
+  // Resolve API IDs after merging LAN aliases. Never offer an action for an ambiguous match.
+  const byCanonicalId = new Map<string, FreeboxRepeater | null>();
+  for (const rep of apiRepeaters) {
+    const matched = apiRepeaterToHostId.get(rep.id);
+    if (!matched) continue;
+    const id = getCanonicalId(matched);
+    byCanonicalId.set(id, byCanonicalId.has(id) ? null : rep);
+  }
+
   // 8. Return enriched hosts (excluding collapsed alias duplicates) preserving all existing fields
   return workingHosts
     .filter((h) => !collapsedAliasIds.has(h.id))
@@ -800,6 +815,7 @@ export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
       return {
         ...(h as T),
         ...(isRepeater ? { is_repeater: true } : {}),
+        ...(isRepeater && byCanonicalId.get(h.id) ? { repeater_id: byCanonicalId.get(h.id)!.id } : {}),
         ...(parentId ? { parent_id: parentId } : {}),
       };
     });

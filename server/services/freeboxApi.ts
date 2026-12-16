@@ -561,6 +561,10 @@ class FreeboxApiService {
         return this.request('GET', API_ENDPOINTS.REPEATER, undefined, true, true);
     }
 
+    async rebootRepeater(id: number): Promise<FreeboxApiResponse> {
+        return this.request('POST', `${API_ENDPOINTS.REPEATER}${id}/reboot`, {});
+    }
+
     async getRepeaterHosts(repeaterId: number): Promise<FreeboxApiResponse> {
         return this.request('GET', `${API_ENDPOINTS.REPEATER}${repeaterId}/host`, undefined, true, true);
     }

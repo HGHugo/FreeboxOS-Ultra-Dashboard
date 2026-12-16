@@ -553,7 +553,7 @@ export function computeNetworkLayout(
       parentId: node.parentId,
       targetId: node.device.id,
       isWifi: node.device.connection === 'wifi',
-      active: node.device.active,
+      active: node.device.active && node.device.connection !== 'unknown',
       isRepeaterBackhaul: node.parentId === 'hub' && node.isRepeaterNode,
     };
   });

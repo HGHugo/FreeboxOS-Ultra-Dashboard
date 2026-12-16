@@ -1,3 +1,4 @@
+import { repeaterLink, useRepeaterModal } from '../components/modals/RepeaterModal';
 import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import {
   ChevronLeft,
@@ -397,6 +398,14 @@ const DeviceNode: React.FC<{
       <div
         className={`w-full h-full flex flex-col items-center justify-center gap-0.5 select-none cursor-pointer transition-colors ${cardClasses}`}
         title={tooltip}
+        role="button"
+        tabIndex={0}
+        onKeyDown={e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onSelect(device.id);
+          }
+        }}
         onMouseEnter={() => onHover(device.id)}
         onMouseLeave={() => onHover(null)}
         onClick={(e) => {
@@ -426,8 +435,8 @@ const DeviceNode: React.FC<{
           {device.name}
         </span>
         {isRepeaterNode && (
-          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-medium leading-none">
-            {childCount} appareil{childCount > 1 ? 's' : ''}
+          <span className="text-center text-[9px] px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-medium leading-none">
+            {device.isRepeater && <>{repeaterLink(device)} · </>}{childCount} appareil{childCount > 1 ? 's' : ''}
           </span>
         )}
         {device.ip && (
@@ -439,7 +448,7 @@ const DeviceNode: React.FC<{
           </span>
         )}
         <div className="flex items-center gap-1 text-[9px] leading-tight">
-          {device.connection === 'wifi' ? (
+          {device.connection === 'unknown' ? null : device.connection === 'wifi' ? (
             <Wifi size={8} className={device.active ? 'text-blue-400' : 'text-gray-600'} />
           ) : (
             <Cable size={8} className={device.active ? 'text-emerald-400' : 'text-gray-600'} />
@@ -580,6 +589,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
 
   // ──── Selection & hover highlighting state ────
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const { openRepeater, modal } = useRepeaterModal(devices);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // ──── Pan & Zoom state ────
@@ -851,6 +861,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
 
   return (
     <div className="min-h-screen bg-[#050505] text-gray-300">
+      {modal}
       {/* Header */}
       <div className="sticky top-0 z-10 bg-[#0a0a0a]/95 backdrop-blur-md border-b border-gray-800">
         <div className="max-w-[1920px] mx-auto px-4 py-3 flex items-center justify-between">
@@ -1084,7 +1095,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
                 isSelected={selectedId === node.device.id}
                 didDragRef={didDragRef}
                 onHover={setHoveredId}
-                onSelect={handleToggleSelect}
+                onSelect={node.device.isRepeater ? openRepeater : handleToggleSelect}
               />
             );
           })}
