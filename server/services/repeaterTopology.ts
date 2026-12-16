@@ -23,6 +23,11 @@ export interface FreeboxRepeater {
   fronthaul?: RepeaterFronthaulEntry[];
 }
 
+export interface GatewayInfo {
+  mac?: string;
+  ip?: string;
+}
+
 export interface RawLanHost {
   id: string;
   primary_name?: string;
@@ -247,20 +252,38 @@ function extractMacFromUid(uid: string): string | null {
   return null;
 }
 
+function isUnnamedFreeboxHost(host: RawLanHost): boolean {
+  return !host.primary_name?.trim() && /freebox|free\s*sas/i.test(host.vendor_name || '');
+}
+
 export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
   hosts: T[],
   apiRepeaters: FreeboxRepeater[] = [],
-  repeaterHostsByRepeaterId: Map<number, RawLanHost[]> = new Map()
+  repeaterHostsByRepeaterId: Map<number, RawLanHost[]> = new Map(),
+  gatewayInfo?: GatewayInfo
 ): Array<T & { is_repeater?: boolean; parent_id?: string }> {
-  // 1. Collect known repeater AP MACs from clients and from /repeater/
+  // 1. Collect known repeater AP MACs and gateway AP MACs
   const repeaterApMacSet = new Set<string>();
+  const gatewayApMacSet = new Set<string>();
   for (const h of hosts) {
     if (h.access_point?.type === 'repeater') {
       const apMac = normalizeMac(h.access_point.mac);
       if (apMac) repeaterApMacSet.add(apMac);
       const bssid = normalizeMac(h.access_point.wifi_information?.bssid);
       if (bssid) repeaterApMacSet.add(bssid);
+    } else if (h.access_point?.type === 'gateway') {
+      const apMac = normalizeMac(h.access_point.mac);
+      if (apMac) gatewayApMacSet.add(apMac);
+      const bssid = normalizeMac(h.access_point.wifi_information?.bssid);
+      if (bssid) gatewayApMacSet.add(bssid);
     }
+  }
+
+  const gwMac = normalizeMac(gatewayInfo?.mac);
+  if (gwMac) {
+    gatewayApMacSet.add(gwMac);
+    const gwTwin = ulTwinMac(gwMac);
+    if (gwTwin) gatewayApMacSet.add(gwTwin);
   }
 
   const apiRepeaterMacSet = new Set<string>();
@@ -270,8 +293,34 @@ export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
     }
   }
 
-  // 2. Identify repeater hosts in LAN browser list
-  const workingHosts: Array<RawLanHost> = hosts.map((h) => ({ ...h }));
+  const isGatewaySelfHost = (h: RawLanHost): boolean => {
+    const hostType = (h.host_type || '').toLowerCase();
+    if (GATEWAY_HOST_TYPES.has(hostType)) {
+      return true;
+    }
+    const ips = extractActiveIpv4s(h);
+    if (gatewayInfo?.ip && ips.includes(gatewayInfo.ip)) {
+      return true;
+    }
+    const mac = normalizeMac(h.l2ident?.id);
+    if (mac && gwMac && (mac === gwMac || mac === ulTwinMac(gwMac))) {
+      return true;
+    }
+    if (isUnnamedFreeboxHost(h) && ips.length === 0 && mac && !apiRepeaterMacSet.has(mac)) {
+      if (gatewayApMacSet.has(mac)) {
+        return true;
+      }
+      if (gwMac && fiveByteUniversalPrefix(mac) === fiveByteUniversalPrefix(gwMac)) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // 2. Filter gateway self-entries and identify repeater hosts in LAN browser list
+  const workingHosts: Array<RawLanHost> = hosts
+    .filter((h) => !isGatewaySelfHost(h))
+    .map((h) => ({ ...h }));
   const repeaterHostSet = new Set<string>();
   for (const h of workingHosts) {
     if (isRepeaterHost(h, apiRepeaterMacSet, repeaterApMacSet)) {
@@ -410,7 +459,146 @@ export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
     }
   }
 
-  const getCanonicalId = (id: string) => canonicalRepeaterId.get(id) || id;
+  const getCanonicalId = (id: string): string => {
+    const visited = new Set<string>([id]);
+    let curr = canonicalRepeaterId.get(id) || id;
+    while (curr !== id) {
+      const next = canonicalRepeaterId.get(curr) || curr;
+      if (next === curr || visited.has(next)) {
+        return next;
+      }
+      visited.add(next);
+      curr = next;
+    }
+    return curr;
+  };
+
+  // 3b. Collapse unnamed "Freebox SAS" secondary repeater interface hosts into their canonical repeater
+  const canonIds = Array.from(
+    new Set(sortedRepeaterHosts.map((h) => getCanonicalId(h.id)))
+  );
+  const namedPrimaryCanonIds = new Set<string>();
+  for (const cid of canonIds) {
+    const ch = workingHosts.find((x) => x.id === cid);
+    if (ch && (Boolean(ch.primary_name?.trim()) || hostIdToApiRepeater.has(cid))) {
+      namedPrimaryCanonIds.add(cid);
+    }
+  }
+
+  const namedDirectOwners = new Map<string, string>();
+  const namedTwinOwners = new Map<string, Set<string>>();
+  const namedPrefixOwners = new Map<string, Set<string>>();
+
+  const registerNamedRepeaterMac = (rawMac: string, canonId: string) => {
+    const mac = normalizeMac(rawMac);
+    if (!mac) return;
+    if (!namedDirectOwners.has(mac)) {
+      namedDirectOwners.set(mac, canonId);
+    }
+    const twin = ulTwinMac(mac);
+    if (twin) {
+      let set = namedTwinOwners.get(twin);
+      if (!set) {
+        set = new Set<string>();
+        namedTwinOwners.set(twin, set);
+      }
+      set.add(canonId);
+    }
+    const prefix = fiveByteUniversalPrefix(mac);
+    if (prefix) {
+      let set = namedPrefixOwners.get(prefix);
+      if (!set) {
+        set = new Set<string>();
+        namedPrefixOwners.set(prefix, set);
+      }
+      set.add(canonId);
+    }
+  };
+
+  for (const h of sortedRepeaterHosts) {
+    const cid = getCanonicalId(h.id);
+    if (!namedPrimaryCanonIds.has(cid)) continue;
+    if (h.l2ident?.id) registerNamedRepeaterMac(h.l2ident.id, cid);
+    for (const l3 of h.l3connectivities ?? []) {
+      if (l3?.af === 'ipv6' && l3.addr) {
+        const euiMac = extractEui64Mac(l3.addr);
+        if (euiMac) registerNamedRepeaterMac(euiMac, cid);
+      }
+    }
+    const apiRep = hostIdToApiRepeater.get(h.id);
+    if (apiRep) {
+      for (const m of collectApiRepeaterMacs(apiRep)) {
+        registerNamedRepeaterMac(m, cid);
+      }
+    }
+  }
+
+  const activeNamedCanonRepeaters = Array.from(namedPrimaryCanonIds).filter((cid) => {
+    const ch = workingHosts.find((x) => x.id === cid);
+    return ch && isHostActive(ch);
+  });
+
+  for (const h of workingHosts) {
+    if (!isUnnamedFreeboxHost(h) || extractActiveIpv4s(h).length > 0) continue;
+    if (hostIdToApiRepeater.has(h.id)) continue;
+    const currentCanon = getCanonicalId(h.id);
+    if (canonicalRepeaterId.has(h.id) && currentCanon !== h.id) continue;
+
+    const mac = normalizeMac(h.l2ident?.id);
+    if (!mac) continue;
+
+    let targetCanonId: string | undefined = namedDirectOwners.get(mac);
+    if (!targetCanonId) {
+      const twinSet = namedTwinOwners.get(mac);
+      if (twinSet && twinSet.size === 1) {
+        targetCanonId = twinSet.values().next().value;
+      }
+    }
+    if (!targetCanonId) {
+      const prefix = fiveByteUniversalPrefix(mac);
+      const prefSet = prefix ? namedPrefixOwners.get(prefix) : undefined;
+      if (prefSet && prefSet.size === 1) {
+        targetCanonId = prefSet.values().next().value;
+      }
+    }
+    if (!targetCanonId && repeaterApMacSet.has(mac)) {
+      if (activeNamedCanonRepeaters.length === 1) {
+        targetCanonId = activeNamedCanonRepeaters[0];
+      } else if (namedPrimaryCanonIds.size === 1) {
+        targetCanonId = namedPrimaryCanonIds.values().next().value;
+      }
+    }
+
+    if (targetCanonId && targetCanonId !== h.id) {
+      for (const [k, v] of canonicalRepeaterId.entries()) {
+        if (v === h.id) canonicalRepeaterId.set(k, targetCanonId);
+      }
+      canonicalRepeaterId.set(h.id, targetCanonId);
+      repeaterHostSet.add(h.id);
+      if (!sortedRepeaterHosts.includes(h)) {
+        sortedRepeaterHosts.push(h);
+      }
+    }
+  }
+
+  const collapsedAliasIds = new Set<string>();
+  const workingById = new Map<string, RawLanHost>(workingHosts.map((h) => [h.id, h]));
+  for (const h of workingHosts) {
+    const cid = getCanonicalId(h.id);
+    if (cid !== h.id) {
+      collapsedAliasIds.add(h.id);
+      const canonHost = workingById.get(cid);
+      if (canonHost) {
+        if (extractActiveIpv4s(canonHost).length === 0 && extractActiveIpv4s(h).length > 0) {
+          canonHost.l3connectivities = h.l3connectivities;
+        }
+        if (!canonHost.active && h.active) {
+          canonHost.active = true;
+          canonHost.reachable = h.reachable;
+        }
+      }
+    }
+  }
 
   // 4. Build direct MAC ownership first so U/L twins never overwrite another repeater
   const directMacOwner = new Map<string, string>();
@@ -577,8 +765,12 @@ export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
       }
     }
 
-    // Self-parent guard
-    if (parentId === h.id) {
+    if (parentId) {
+      parentId = getCanonicalId(parentId);
+    }
+
+    // Self-parent or missing-parent guard
+    if (parentId === h.id || (parentId && collapsedAliasIds.has(parentId))) {
       parentId = undefined;
     }
 
@@ -599,14 +791,16 @@ export function enrichHostsWithRepeaterTopology<T extends RawLanHost>(
     }
   }
 
-  // 8. Return enriched hosts preserving all existing fields
-  return workingHosts.map((h) => {
-    const isRepeater = repeaterHostSet.has(h.id);
-    const parentId = parentById.get(h.id);
-    return {
-      ...(h as T),
-      ...(isRepeater ? { is_repeater: true } : {}),
-      ...(parentId ? { parent_id: parentId } : {}),
-    };
-  });
+  // 8. Return enriched hosts (excluding collapsed alias duplicates) preserving all existing fields
+  return workingHosts
+    .filter((h) => !collapsedAliasIds.has(h.id))
+    .map((h) => {
+      const isRepeater = repeaterHostSet.has(h.id);
+      const parentId = parentById.get(h.id);
+      return {
+        ...(h as T),
+        ...(isRepeater ? { is_repeater: true } : {}),
+        ...(parentId ? { parent_id: parentId } : {}),
+      };
+    });
 }

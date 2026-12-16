@@ -88,7 +88,20 @@ export const useLanStore = create<LanState>((set, get) => ({
               : undefined;
 
             const isRepeater = Boolean(host.is_repeater);
-            const name = host.primary_name || host.vendor_name || 'Unknown Device';
+            const hostTypeLower = (host.host_type || '').toLowerCase();
+            const fallbackTypeName = isRepeater
+              ? 'Répéteur Wi-Fi Freebox'
+              : hostTypeLower === 'freebox_player'
+                ? 'Freebox Player'
+                : hostTypeLower === 'freeplug'
+                  ? 'Freeplug'
+                  : undefined;
+            const name =
+              host.primary_name?.trim() ||
+              host.default_name?.trim() ||
+              fallbackTypeName ||
+              host.vendor_name?.trim() ||
+              'Unknown Device';
 
             return {
               id: host.id,

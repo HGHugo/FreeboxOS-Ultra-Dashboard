@@ -2,6 +2,14 @@ import { Router } from 'express';
 import { freeboxApi } from '../services/freeboxApi.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { modelDetection } from '../services/modelDetection.js';
+import type { RawLanHost } from '../services/repeaterTopology.js';
+import {
+  countWifiDevicesByBand,
+  normalizeWifiBandKey,
+  type WifiApLike,
+  type WifiBssLike,
+  type WifiStationWithBandLike,
+} from '../services/wifiBandUtils.js';
 
 const router = Router();
 
@@ -46,78 +54,95 @@ router.put('/bss/:id', asyncHandler(async (req, res) => {
   res.json(result);
 }));
 
-// WiFi device type for band counting
-interface WifiLanDevice {
-  active?: boolean;
-  reachable?: boolean;
-  access_point?: {
-    connectivity_type?: string;
-    wifi_information?: {
-      band?: string;
-    };
-  };
-}
-
 // GET /api/wifi/full - Get complete WiFi status (APs + BSS combined)
 router.get('/full', asyncHandler(async (_req, res) => {
-  // Fetch all WiFi data in parallel, plus LAN devices for WiFi count
-  const [config, aps, bss, lanDevices] = await Promise.allSettled([
+  // Fetch all WiFi data + model capabilities in parallel
+  const [config, aps, bss, lanDevices, detectedCapsResult] = await Promise.allSettled([
     freeboxApi.getWifiConfig(),
     freeboxApi.getWifiAps(),
     freeboxApi.getWifiBss(),
-    freeboxApi.getLanHosts('pub')  // Main LAN interface
+    freeboxApi.getLanHosts('pub'),  // Main LAN interface
+    modelDetection.detectModel()
   ]);
 
   // Extract results, with safe fallbacks
   const configData = config.status === 'fulfilled' && config.value.success ? config.value.result : null;
-  const apsData = aps.status === 'fulfilled' && aps.value.success ? aps.value.result : [];
-  const bssData = bss.status === 'fulfilled' && bss.value.success ? bss.value.result : [];
+  const apsData: WifiApLike[] =
+    aps.status === 'fulfilled' && aps.value.success && Array.isArray(aps.value.result)
+      ? (aps.value.result as WifiApLike[])
+      : [];
+  const bssData: WifiBssLike[] =
+    bss.status === 'fulfilled' && bss.value.success && Array.isArray(bss.value.result)
+      ? (bss.value.result as WifiBssLike[])
+      : [];
+  const lanHosts: RawLanHost[] =
+    lanDevices.status === 'fulfilled' && lanDevices.value.success && Array.isArray(lanDevices.value.result)
+      ? (lanDevices.value.result as RawLanHost[])
+      : [];
 
-  // Count WiFi devices from LAN data, grouped by band
-  let wifiDeviceCount = 0;
-  const devicesByBand: Record<string, number> = { '2g4': 0, '5g': 0, '6g': 0 };
+  const detectedCaps =
+    detectedCapsResult.status === 'fulfilled' ? detectedCapsResult.value : null;
+  const supports6ghz = detectedCaps?.wifi6ghz ?? modelDetection.supportsWifi6ghz();
 
-  if (lanDevices.status === 'fulfilled' && lanDevices.value.success && Array.isArray(lanDevices.value.result)) {
-    const wifiDevices = lanDevices.value.result.filter(
-      (device: WifiLanDevice) =>
-        device.active && device.reachable && device.access_point?.connectivity_type === 'wifi'
+  // Best-effort fetch of per-AP stations to resolve band when missing on LAN hosts
+  const wifiStations: WifiStationWithBandLike[] = [];
+  const validAps = apsData.filter((ap): ap is WifiApLike & { id: number } => typeof ap?.id === 'number');
+  if (validAps.length > 0) {
+    const stationsSettled = await Promise.allSettled(
+      validAps.map(async (ap) => ({
+        apBand: ap.config?.band || ap.status?.band || ap.band,
+        response: await freeboxApi.getWifiApStations(ap.id)
+      }))
     );
-    wifiDeviceCount = wifiDevices.length;
 
-    // Count by band
-    for (const device of wifiDevices) {
-      const band = (device as WifiLanDevice).access_point?.wifi_information?.band?.toLowerCase() || '';
-      if (band.includes('6g')) {
-        devicesByBand['6g']++;
-      } else if (band.includes('5g')) {
-        devicesByBand['5g']++;
-      } else if (band.includes('2') || band.includes('2g4') || band.includes('2.4')) {
-        devicesByBand['2g4']++;
+    for (const item of stationsSettled) {
+      if (
+        item.status === 'fulfilled' &&
+        item.value.response.success &&
+        Array.isArray(item.value.response.result)
+      ) {
+        for (const station of item.value.response.result as WifiStationWithBandLike[]) {
+          wifiStations.push({
+            ...station,
+            ...(item.value.apBand ? { apBand: item.value.apBand } : {})
+          });
+        }
       }
     }
   }
 
-  // Filter out 6GHz data if model doesn't support it
-  const supports6ghz = modelDetection.supportsWifi6ghz();
-  let filteredAps = apsData || [];
-  let filteredBss = bssData || [];
-  const filteredDevicesByBand = { ...devicesByBand };
+  const { wifiDeviceCount, devicesByBand } = countWifiDevicesByBand(lanHosts, {
+    wifiStations,
+    bssList: bssData,
+    aps: apsData,
+    supports6ghz
+  });
+
+  let filteredAps: WifiApLike[] = apsData;
+  let filteredBss: WifiBssLike[] = bssData;
 
   // NOTE: Inactive/disabled WiFi bands (e.g., 5GHz power-saving mode on Ultra)
   // are NOT returned by the Freebox API, so we cannot display them.
   // This is an API limitation, not a dashboard issue.
 
-  if (!supports6ghz && Array.isArray(apsData) && Array.isArray(bssData)) {
+  if (!supports6ghz) {
+    const apBandById = new Map<number, ReturnType<typeof normalizeWifiBandKey>>();
+    for (const ap of apsData) {
+      if (typeof ap?.id !== 'number') continue;
+      apBandById.set(ap.id, normalizeWifiBandKey(ap.config?.band || ap.status?.band || ap.band));
+    }
+
     // Filter out 6GHz APs (for Pop v8, Revolution v6)
     filteredAps = apsData.filter(
-      (ap: { band?: string }) => !ap.band?.toLowerCase().includes('6g')
+      (ap) => normalizeWifiBandKey(ap.config?.band || ap.status?.band || ap.band) !== '6g'
     );
     // Filter out 6GHz BSS
-    filteredBss = bssData.filter(
-      (bss: { band?: string }) => !bss.band?.toLowerCase().includes('6g')
-    );
-    // Remove 6GHz device count
-    filteredDevicesByBand['6g'] = 0;
+    filteredBss = bssData.filter((b) => {
+      const bandKey =
+        normalizeWifiBandKey(b.status?.band || b.band) ??
+        (typeof b.phy_id === 'number' ? apBandById.get(b.phy_id) ?? null : null);
+      return bandKey !== '6g';
+    });
   }
 
   res.json({
@@ -126,8 +151,8 @@ router.get('/full', asyncHandler(async (_req, res) => {
       config: configData,
       aps: filteredAps,
       bss: filteredBss,
-      wifiDeviceCount: supports6ghz ? wifiDeviceCount : wifiDeviceCount - devicesByBand['6g'],
-      devicesByBand: filteredDevicesByBand
+      wifiDeviceCount,
+      devicesByBand
     }
   });
 }));
