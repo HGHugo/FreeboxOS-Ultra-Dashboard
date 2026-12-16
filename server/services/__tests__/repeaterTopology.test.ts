@@ -452,4 +452,108 @@ describe('enrichHostsWithRepeaterTopology', () => {
     assert.equal(rep.id, 'repeater-7');
     assert.equal(client?.parent_id, 'repeater-7');
   });
+
+  it('filters Freebox gateway self-entries and collapses unnamed Freebox SAS repeater interface aliases while keeping distinct Freebox Players', () => {
+    const repeaters: FreeboxRepeater[] = [
+      {
+        id: 1,
+        name: 'Repeteur Wifi Freebox',
+        main_mac: '20:66:CF:4A:05:93',
+        connection: 'ethernet',
+        status: 'running',
+        backhaul: [{ type: 'ethernet', mac: '20:66:CF:4A:05:93' }],
+        fronthaul: [{ bssid: '20:66:CF:4A:05:94', band: '5g' }],
+      },
+    ];
+
+    const hosts: RawLanHost[] = [
+      // 1. Freebox gateway host_type itself -> must be filtered
+      makeHost({
+        id: 'gw-host-type',
+        primary_name: '',
+        vendor_name: 'Freebox SAS',
+        host_type: 'freebox_ultra',
+        l2ident: { id: '34:27:92:D9:E0:30', type: 'mac_address' },
+      }),
+      // 2. Unnamed Freebox SAS gateway AP interface (no IPv4, shares gateway 5-byte prefix) -> must be filtered
+      makeHost({
+        id: 'gw-ap-alias',
+        primary_name: '',
+        vendor_name: 'Freebox SAS',
+        host_type: 'other',
+        l2ident: { id: '34:27:92:D9:E0:35', type: 'mac_address' },
+      }),
+      // 3. Gateway IP match -> must be filtered
+      makeHost({
+        id: 'gw-ip-entry',
+        primary_name: '',
+        vendor_name: 'Freebox SAS',
+        host_type: 'other',
+        l2ident: { id: '36:27:92:D9:E0:30', type: 'mac_address' },
+        l3connectivities: [{ af: 'ipv4', active: true, addr: '192.168.1.254' }],
+      }),
+      // 4. Primary canonical repeater
+      makeHost({
+        id: 'ether-repeater',
+        primary_name: 'Repeteur Wifi Freebox',
+        host_type: 'freebox_wifi',
+        vendor_name: 'Freebox SAS',
+        l2ident: { id: '20:66:CF:4A:05:93', type: 'mac_address' },
+        l3connectivities: [{ af: 'ipv4', active: true, addr: '192.168.1.5' }],
+        access_point: { mac: '34:27:92:D9:E0:30', type: 'gateway', connectivity_type: 'ethernet' },
+      }),
+      // 5. Unnamed Freebox SAS secondary repeater radio alias (same prefix, no IPv4) -> must collapse into ether-repeater!
+      makeHost({
+        id: 'rep-radio-alias',
+        primary_name: '',
+        vendor_name: 'Freebox SAS',
+        host_type: 'networking_device',
+        l2ident: { id: '20:66:CF:4A:05:96', type: 'mac_address' },
+      }),
+      // 6. Client connected to that repeater radio alias MAC -> must still attach to ether-repeater!
+      makeHost({
+        id: 'client-via-alias',
+        primary_name: 'Camera Salon',
+        host_type: 'ip_camera',
+        l2ident: { id: 'AA:11:22:33:44:55', type: 'mac_address' },
+        access_point: {
+          mac: '20:66:CF:4A:05:96',
+          type: 'repeater',
+          connectivity_type: 'wifi',
+          wifi_information: { bssid: '20:66:CF:4A:05:96', band: '2d4g' },
+        },
+      }),
+      // 7. Genuine distinct Freebox Player with its own IPv4 -> must be preserved!
+      makeHost({
+        id: 'player-1',
+        primary_name: '',
+        vendor_name: 'Freebox SAS',
+        host_type: 'freebox_player',
+        l2ident: { id: '68:A3:78:11:22:33', type: 'mac_address' },
+        l3connectivities: [{ af: 'ipv4', active: true, addr: '192.168.1.40' }],
+        access_point: { mac: '34:27:92:D9:E0:30', type: 'gateway', connectivity_type: 'ethernet' },
+      }),
+    ];
+
+    const enriched = enrichHostsWithRepeaterTopology(
+      hosts,
+      repeaters,
+      new Map(),
+      { mac: '34:27:92:D9:E0:30', ip: '192.168.1.254' }
+    );
+    const ids = new Set(enriched.map((h) => h.id));
+
+    assert.equal(ids.has('gw-host-type'), false);
+    assert.equal(ids.has('gw-ap-alias'), false);
+    assert.equal(ids.has('gw-ip-entry'), false);
+    assert.equal(ids.has('rep-radio-alias'), false);
+    assert.equal(ids.has('ether-repeater'), true);
+    assert.equal(ids.has('client-via-alias'), true);
+    assert.equal(ids.has('player-1'), true);
+
+    const byId = new Map(enriched.map((h) => [h.id, h]));
+    assert.equal(byId.get('ether-repeater')?.is_repeater, true);
+    assert.equal(byId.get('client-via-alias')?.parent_id, 'ether-repeater');
+    assert.equal(byId.get('player-1')?.is_repeater, undefined);
+  });
 });

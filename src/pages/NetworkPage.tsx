@@ -22,6 +22,8 @@ import {
   CARD_WIDTH,
   CARD_HEIGHT,
   REPEATER_CARD_HEIGHT,
+  HUB_HALF_WIDTH,
+  ISP_HALF_WIDTH,
   type PositionedNode
 } from '../utils/networkLayout';
 import type { Device } from '../types';
@@ -170,35 +172,36 @@ const LogoImage: React.FC<{
 const FlowLine: React.FC<{
   x1: number; y1: number;
   x2: number; y2: number;
+  pathD?: string;
   isWifi: boolean;
   active: boolean;
   index: number;
   dimmed?: boolean;
-}> = ({ x1, y1, x2, y2, isWifi, active, index, dimmed = false }) => {
+}> = ({ x1, y1, x2, y2, pathD, isWifi, active, index, dimmed = false }) => {
   const color = active ? (isWifi ? '#3b82f6' : '#10b981') : '#374151';
   const id = `flow-${index}`;
 
-  // Compute a cubic bézier with a smooth curve
+  // Fallback cubic bézier if no pre-computed routed path was supplied
   const dx = x2 - x1;
-  const dy = y2 - y1;
   const cx1 = x1 + dx * 0.4;
   const cy1 = y1;
   const cx2 = x1 + dx * 0.6;
   const cy2 = y2;
-  const pathD = `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`;
+  const resolvedPathD = pathD ?? `M${x1},${y1} C${cx1},${cy1} ${cx2},${cy2} ${x2},${y2}`;
 
   // Compute path length estimate for animation
+  const dy = y2 - y1;
   const dist = Math.sqrt(dx * dx + dy * dy);
 
-  // WiFi: multiple accelerating particles stream; Ethernet: single dot on solid line
-  const PARTICLE_COUNT = 14;
+  // WiFi: clean accelerating particle stream; Ethernet: single dot on solid line
+  const PARTICLE_COUNT = 8;
   // Stagger offsets so particles are evenly spaced along the path
   const baseDur = 1.8 + (index % 3) * 0.3;
 
   return (
     <g
       style={{
-        opacity: dimmed ? 0.18 : 1,
+        opacity: dimmed ? 0.12 : 1,
         transition: 'opacity 0.2s ease',
       }}
       pointerEvents="none"
@@ -207,18 +210,18 @@ const FlowLine: React.FC<{
       {isWifi && active ? (
         // WiFi: dashed faint trail
         <path
-          d={pathD}
+          d={resolvedPathD}
           fill="none"
           stroke={color}
           strokeWidth={1.5}
-          strokeOpacity={0.14}
+          strokeOpacity={0.22}
           strokeLinecap="round"
           strokeDasharray="6 10"
         />
       ) : (
         // Ethernet / inactive: solid line
         <path
-          d={pathD}
+          d={resolvedPathD}
           fill="none"
           stroke={color}
           strokeWidth={active ? 2.5 : 1.5}
@@ -249,7 +252,7 @@ const FlowLine: React.FC<{
                     dur={`${dur}s`}
                     repeatCount="indefinite"
                     begin={`-${delay}s`}
-                    path={pathD}
+                    path={resolvedPathD}
                     calcMode="spline"
                     keyTimes="0;1"
                     keySplines="0.4 0 0.2 1"
@@ -262,7 +265,7 @@ const FlowLine: React.FC<{
                       dur={`${dur}s`}
                       repeatCount="indefinite"
                       begin={`-${delay}s`}
-                      path={pathD}
+                      path={resolvedPathD}
                       calcMode="spline"
                       keyTimes="0;1"
                       keySplines="0.4 0 0.2 1"
@@ -279,7 +282,7 @@ const FlowLine: React.FC<{
       {active && !isWifi && (
         <>
           <path
-            d={pathD}
+            d={resolvedPathD}
             fill="none"
             stroke={`url(#${id})`}
             strokeWidth={3}
@@ -303,14 +306,14 @@ const FlowLine: React.FC<{
             <animateMotion
               dur={`${2.5 + (index % 4) * 0.4}s`}
               repeatCount="indefinite"
-              path={pathD}
+              path={resolvedPathD}
             />
           </circle>
           <circle r="2" fill="white" opacity="0.7">
             <animateMotion
               dur={`${2.5 + (index % 4) * 0.4}s`}
               repeatCount="indefinite"
-              path={pathD}
+              path={resolvedPathD}
             />
           </circle>
         </>
@@ -1018,9 +1021,9 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
 
           {/* ISP → Freebox flow line */}
           <FlowLine
-            x1={layout.ispPos.x}
+            x1={layout.ispPos.x + ISP_HALF_WIDTH}
             y1={layout.ispPos.y}
-            x2={layout.hubPos.x}
+            x2={layout.hubPos.x - HUB_HALF_WIDTH}
             y2={layout.hubPos.y}
             isWifi={false}
             active={status?.state === 'up'}
@@ -1036,6 +1039,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
               y1={edge.from.y}
               x2={edge.to.x}
               y2={edge.to.y}
+              pathD={edge.pathD}
               isWifi={edge.isWifi}
               active={edge.active}
               index={i}

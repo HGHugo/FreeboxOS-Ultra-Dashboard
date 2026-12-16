@@ -3,13 +3,20 @@ import type { Device } from '../types';
 export const CARD_WIDTH = 156;
 export const CARD_HEIGHT = 112;
 export const REPEATER_CARD_HEIGHT = 124;
+export const HUB_HALF_WIDTH = 60;
+export const ISP_HALF_WIDTH = 45;
 
-const PADDING = 48;
-const SECTION_GAP = 48;
-const REPEATER_GAP = 56;
-const SUBTREE_GAP = 36;
-const COL_STEP_X = 176;
-const REPEATER_CHILD_OFFSET_X = 270;
+const PADDING = 56;
+const SECTION_GAP = 64;
+const REPEATER_GAP = 76;
+const SUBTREE_GAP = 64;
+const COL_GAP = 36;
+const COL_STEP_X = CARD_WIDTH + COL_GAP;
+const ROW_GAP = 34;
+const ROW_STEP_Y = CARD_HEIGHT + ROW_GAP;
+const REPEATER_CHILD_OFFSET_X = 290;
+const TRUNK_OFFSET_X = 18;
+const CORNER_RADIUS = 10;
 
 const ISP_X = 80;
 const HUB_X = 260;
@@ -29,6 +36,7 @@ export interface TopologyEdge {
   id: string;
   from: { x: number; y: number };
   to: { x: number; y: number };
+  pathD: string;
   parentId: string;
   targetId: string;
   isWifi: boolean;
@@ -73,6 +81,8 @@ interface TempNode {
   device: Device;
   x: number;
   y: number;
+  col: number;
+  groupCol0LeftX: number;
   isRepeaterNode: boolean;
   childCount: number;
   parentId: string;
@@ -89,16 +99,17 @@ function compareDevices(a: Device, b: Device, preferEthernet = false): number {
   return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' });
 }
 
-function getLeafGridParams(count: number): { cols: number; stepY: number } {
-  if (count <= 2) return { cols: 1, stepY: 120 };
-  if (count <= 6) return { cols: 2, stepY: 64 };
-  return { cols: 3, stepY: 44 };
+function getLeafGridParams(count: number): { cols: number } {
+  if (count <= 3) return { cols: 1 };
+  if (count <= 8) return { cols: 2 };
+  return { cols: 3 };
 }
 
 function computeLeafGroupHeight(count: number): number {
   if (count <= 0) return 0;
-  const { stepY } = getLeafGridParams(count);
-  return (count - 1) * stepY + CARD_HEIGHT;
+  const { cols } = getLeafGridParams(count);
+  const rows = Math.ceil(count / cols);
+  return rows * CARD_HEIGHT + (rows - 1) * ROW_GAP;
 }
 
 function placeLeafGroup(
@@ -123,14 +134,20 @@ function placeLeafGroup(
     };
   }
 
-  const { cols, stepY } = getLeafGridParams(count);
+  const { cols } = getLeafGridParams(count);
   const usedCols = Math.min(count, cols);
+  const rows = Math.ceil(count / cols);
+  const groupCol0LeftX = firstCenterX - CARD_WIDTH / 2;
+
   const nodes: TempNode[] = items.map((device, i) => {
+    const row = Math.floor(i / cols);
     const col = i % cols;
     return {
       device,
       x: firstCenterX + col * COL_STEP_X,
-      y: topY + CARD_HEIGHT / 2 + i * stepY,
+      y: topY + CARD_HEIGHT / 2 + row * ROW_STEP_Y,
+      col,
+      groupCol0LeftX,
       isRepeaterNode: false,
       childCount: 0,
       parentId,
@@ -138,9 +155,9 @@ function placeLeafGroup(
     };
   });
 
-  const minX = firstCenterX - CARD_WIDTH / 2;
+  const minX = groupCol0LeftX;
   const maxX = firstCenterX + (usedCols - 1) * COL_STEP_X + CARD_WIDTH / 2;
-  const height = (count - 1) * stepY + CARD_HEIGHT;
+  const height = rows * CARD_HEIGHT + (rows - 1) * ROW_GAP;
   const maxY = topY + height;
 
   return {
@@ -233,6 +250,8 @@ function placeRepeaterSubtree(
     device: repeater,
     x: colX,
     y: repeaterCenterY,
+    col: 0,
+    groupCol0LeftX: colX - CARD_WIDTH / 2,
     isRepeaterNode: true,
     childCount: directChildren.length,
     parentId,
@@ -299,9 +318,9 @@ function placeRepeaterSubtree(
     cursorY = subPlaced.box.maxY + SUBTREE_GAP;
   }
 
-  const groupPadX = 20;
-  const groupPadTop = 30;
-  const groupPadBottom = 16;
+  const groupPadX = 28;
+  const groupPadTop = 48;
+  const groupPadBottom = 20;
 
   groups.unshift({
     repeaterId: repeater.id,
@@ -328,6 +347,32 @@ function placeRepeaterSubtree(
       height: subtreeHeight,
     },
   };
+}
+
+function buildEdgePath(params: {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  col: number;
+  groupCol0LeftX: number;
+  nodeTopY: number;
+}): string {
+  const { fromX, fromY, toX, toY, col, groupCol0LeftX, nodeTopY } = params;
+
+  if (col === 0) {
+    const dx = toX - fromX;
+    return `M${fromX},${fromY} C${fromX + dx * 0.45},${fromY} ${fromX + dx * 0.55},${toY} ${toX},${toY}`;
+  }
+
+  const trunkX = groupCol0LeftX - TRUNK_OFFSET_X;
+  const entryX = toX - TRUNK_OFFSET_X;
+  const laneOffset = col === 1 ? 11 : 23;
+  const laneY = nodeTopY - laneOffset;
+  const r = CORNER_RADIUS;
+  const midTrunkX = fromX + (trunkX - fromX) * 0.5;
+
+  return `M${fromX},${fromY} C${midTrunkX},${fromY} ${midTrunkX},${laneY} ${trunkX},${laneY} L${entryX - r},${laneY} Q${entryX},${laneY} ${entryX},${laneY + r} L${entryX},${toY - r} Q${entryX},${toY} ${entryX + r},${toY} L${toX},${toY}`;
 }
 
 export function computeNetworkLayout(
@@ -463,10 +508,14 @@ export function computeNetworkLayout(
   const ispPos = { x: ISP_X, y: height / 2 };
   const hubPos = { x: HUB_X, y: height / 2 };
 
-  const nodes: PositionedNode[] = tempNodes.map((n) => ({
+  const nodes: PositionedNode[] = tempNodes.map(({ col: _col, groupCol0LeftX: _col0, ...n }) => ({
     ...n,
     y: n.y + offsetY,
   }));
+
+  const metaById = new Map<string, { col: number; groupCol0LeftX: number }>(
+    tempNodes.map((n) => [n.device.id, { col: n.col, groupCol0LeftX: n.groupCol0LeftX }])
+  );
 
   const adjustedGroups: RepeaterGroupBox[] = repeaterGroups.map((g) => ({
     ...g,
@@ -477,11 +526,30 @@ export function computeNetworkLayout(
 
   const edges: TopologyEdge[] = nodes.map((node) => {
     const parentNode = node.parentId === 'hub' ? undefined : nodeById.get(node.parentId);
-    const from = parentNode ? { x: parentNode.x, y: parentNode.y } : hubPos;
+    const from = parentNode
+      ? { x: parentNode.x + CARD_WIDTH / 2, y: parentNode.y }
+      : { x: hubPos.x + HUB_HALF_WIDTH, y: hubPos.y };
+    const to = { x: node.x - CARD_WIDTH / 2, y: node.y };
+    const nodeHeight = node.isRepeaterNode ? REPEATER_CARD_HEIGHT : CARD_HEIGHT;
+    const meta = metaById.get(node.device.id) ?? {
+      col: 0,
+      groupCol0LeftX: node.x - CARD_WIDTH / 2,
+    };
+    const pathD = buildEdgePath({
+      fromX: from.x,
+      fromY: from.y,
+      toX: to.x,
+      toY: to.y,
+      col: meta.col,
+      groupCol0LeftX: meta.groupCol0LeftX,
+      nodeTopY: node.y - nodeHeight / 2,
+    });
+
     return {
       id: `${node.parentId}->${node.device.id}`,
       from,
-      to: { x: node.x, y: node.y },
+      to,
+      pathD,
       parentId: node.parentId,
       targetId: node.device.id,
       isWifi: node.device.connection === 'wifi',

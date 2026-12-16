@@ -4,6 +4,7 @@ import { asyncHandler, createError } from '../middleware/errorHandler.js';
 import {
   enrichHostsWithRepeaterTopology,
   type FreeboxRepeater,
+  type GatewayInfo,
   type RawLanHost
 } from '../services/repeaterTopology.js';
 
@@ -23,12 +24,15 @@ const router = Router();
 
 const AUX_API_COOLDOWN_MS = 5 * 60 * 1000;
 const WIFI_APS_CACHE_MS = 60 * 1000;
+const GATEWAY_INFO_CACHE_MS = 5 * 60 * 1000;
 let repeaterApiCooldownUntil = 0;
 let repeaterHostsCooldownUntil = 0;
 let switchApiCooldownUntil = 0;
 let wifiApiCooldownUntil = 0;
 let cachedWifiAps: Array<{ id: number; band?: string }> = [];
 let wifiApsCachedUntil = 0;
+let cachedGatewayInfo: GatewayInfo = {};
+let gatewayInfoCachedUntil = 0;
 
 // GET /api/lan/config - Get LAN config
 router.get('/config', asyncHandler(async (_req, res) => {
@@ -48,14 +52,40 @@ router.get('/devices', asyncHandler(async (_req, res) => {
   const shouldFetchRepeaters = now >= repeaterApiCooldownUntil;
   const shouldFetchSwitch = now >= switchApiCooldownUntil;
   const shouldFetchWifiAps = now >= wifiApiCooldownUntil && now >= wifiApsCachedUntil;
+  const shouldFetchGatewayInfo = now >= gatewayInfoCachedUntil;
 
-  // Wave 1: interfaces + best-effort repeaters / switch status / Wi-Fi AP list in parallel
-  const [interfaces, repeatersResponse, switchResponse, wifiApsResponse] = await Promise.all([
+  // Wave 1: interfaces + best-effort repeaters / switch status / Wi-Fi AP list / gateway info in parallel
+  const [
+    interfaces,
+    repeatersResponse,
+    switchResponse,
+    wifiApsResponse,
+    sysInfoResponse,
+    lanConfigResponse
+  ] = await Promise.all([
     freeboxApi.getLanBrowserInterfaces(),
     shouldFetchRepeaters ? freeboxApi.getRepeaters() : Promise.resolve(null),
     shouldFetchSwitch ? freeboxApi.getSwitchStatus() : Promise.resolve(null),
-    shouldFetchWifiAps ? freeboxApi.getWifiAps() : Promise.resolve(null)
+    shouldFetchWifiAps ? freeboxApi.getWifiAps() : Promise.resolve(null),
+    shouldFetchGatewayInfo ? freeboxApi.getSystemInfo() : Promise.resolve(null),
+    shouldFetchGatewayInfo ? freeboxApi.getLanConfig() : Promise.resolve(null)
   ]);
+
+  if (sysInfoResponse || lanConfigResponse) {
+    const sysResult =
+      sysInfoResponse && sysInfoResponse.success && sysInfoResponse.result && typeof sysInfoResponse.result === 'object'
+        ? (sysInfoResponse.result as { mac?: unknown })
+        : null;
+    const lanCfgResult =
+      lanConfigResponse && lanConfigResponse.success && lanConfigResponse.result && typeof lanConfigResponse.result === 'object'
+        ? (lanConfigResponse.result as { ip?: unknown })
+        : null;
+
+    const mac = typeof sysResult?.mac === 'string' && sysResult.mac ? sysResult.mac : cachedGatewayInfo.mac;
+    const ip = typeof lanCfgResult?.ip === 'string' && lanCfgResult.ip ? lanCfgResult.ip : cachedGatewayInfo.ip;
+    cachedGatewayInfo = { mac, ip };
+    gatewayInfoCachedUntil = Date.now() + GATEWAY_INFO_CACHE_MS;
+  }
 
   if (!interfaces.success || !Array.isArray(interfaces.result)) {
     res.json(interfaces);
@@ -296,7 +326,8 @@ router.get('/devices', asyncHandler(async (_req, res) => {
   const enrichedHosts = enrichHostsWithRepeaterTopology(
     dedupedHosts,
     apiRepeaters,
-    repeaterHostsByRepeaterId
+    repeaterHostsByRepeaterId,
+    cachedGatewayInfo
   );
 
   const allRepeaterHosts: RawLanHost[] = [];

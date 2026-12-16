@@ -5,6 +5,7 @@ import {
   CARD_WIDTH,
   CARD_HEIGHT,
   REPEATER_CARD_HEIGHT,
+  HUB_HALF_WIDTH,
   type NetworkLayoutResult,
 } from '../networkLayout.js';
 import type { Device } from '../../types';
@@ -27,6 +28,92 @@ interface Box {
   right: number;
   top: number;
   bottom: number;
+}
+
+function sampleEdgePathPoints(pathD: string): Array<{ x: number; y: number }> {
+  const tokens = pathD.match(/[MLQC]|-?\d+(?:\.\d+)?/g) ?? [];
+  const points: Array<{ x: number; y: number }> = [];
+  let idx = 0;
+  let curr = { x: 0, y: 0 };
+  const SAMPLES = 25;
+
+  while (idx < tokens.length) {
+    const cmd = tokens[idx++];
+    if (cmd === 'M') {
+      curr = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      points.push(curr);
+    } else if (cmd === 'L') {
+      const target = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      for (let s = 1; s <= SAMPLES; s++) {
+        const t = s / SAMPLES;
+        points.push({
+          x: curr.x + (target.x - curr.x) * t,
+          y: curr.y + (target.y - curr.y) * t,
+        });
+      }
+      curr = target;
+    } else if (cmd === 'Q') {
+      const ctrl = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      const target = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      for (let s = 1; s <= SAMPLES; s++) {
+        const t = s / SAMPLES;
+        const mt = 1 - t;
+        points.push({
+          x: mt * mt * curr.x + 2 * mt * t * ctrl.x + t * t * target.x,
+          y: mt * mt * curr.y + 2 * mt * t * ctrl.y + t * t * target.y,
+        });
+      }
+      curr = target;
+    } else if (cmd === 'C') {
+      const c1 = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      const c2 = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      const target = { x: parseFloat(tokens[idx++]), y: parseFloat(tokens[idx++]) };
+      for (let s = 1; s <= SAMPLES; s++) {
+        const t = s / SAMPLES;
+        const mt = 1 - t;
+        points.push({
+          x:
+            mt * mt * mt * curr.x +
+            3 * mt * mt * t * c1.x +
+            3 * mt * t * t * c2.x +
+            t * t * t * target.x,
+          y:
+            mt * mt * mt * curr.y +
+            3 * mt * mt * t * c1.y +
+            3 * mt * t * t * c2.y +
+            t * t * t * target.y,
+        });
+      }
+      curr = target;
+    }
+  }
+
+  return points;
+}
+
+function assertNoEdgeCrossesAnyCard(layout: NetworkLayoutResult, boxes: Box[]) {
+  for (const edge of layout.edges) {
+    const pts = sampleEdgePathPoints(edge.pathD);
+    assert.ok(pts.length >= 2, `Edge ${edge.id} produced no path points`);
+    for (const pt of pts) {
+      const distFromStart = Math.hypot(pt.x - edge.from.x, pt.y - edge.from.y);
+      const distFromEnd = Math.hypot(pt.x - edge.to.x, pt.y - edge.to.y);
+      if (distFromStart <= 1 || distFromEnd <= 1) continue;
+
+      for (const box of boxes) {
+        const inside =
+          pt.x > box.left + 0.01 &&
+          pt.x < box.right - 0.01 &&
+          pt.y > box.top + 0.01 &&
+          pt.y < box.bottom - 0.01;
+        assert.equal(
+          inside,
+          false,
+          `Edge "${edge.id}" crosses card "${box.label}" at (${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`
+        );
+      }
+    }
+  }
 }
 
 function assertNoOverlaps(layout: NetworkLayoutResult) {
@@ -71,6 +158,9 @@ function assertNoOverlaps(layout: NetworkLayoutResult) {
       );
     }
   }
+
+  // Geometric guarantee: no routed edge crosses through any card box
+  assertNoEdgeCrossesAnyCard(layout, boxes);
 
   // Also ensure distinct repeater group frames do not overlap each other
   // (when neither repeater is an ancestor of the other)
@@ -144,16 +234,20 @@ describe('computeNetworkLayout', () => {
 
     const repNode = layout.nodes.find((n) => n.device.id === 'rep-1');
     const repEdge = layout.edges.find((e) => e.targetId === 'rep-1');
+    const clientWifiNode = layout.nodes.find((n) => n.device.id === 'rep-client-wifi');
     const clientWifiEdge = layout.edges.find((e) => e.targetId === 'rep-client-wifi');
     const clientEthEdge = layout.edges.find((e) => e.targetId === 'rep-client-eth');
     const directEdge = layout.edges.find((e) => e.targetId === 'direct-wifi');
 
     assert.ok(repNode);
+    assert.ok(clientWifiNode);
     assert.equal(repNode.childCount, 2);
-    assert.deepEqual(repEdge?.from, layout.hubPos);
-    assert.deepEqual(clientWifiEdge?.from, { x: repNode.x, y: repNode.y });
-    assert.deepEqual(clientEthEdge?.from, { x: repNode.x, y: repNode.y });
-    assert.deepEqual(directEdge?.from, layout.hubPos);
+    assert.deepEqual(repEdge?.from, { x: layout.hubPos.x + HUB_HALF_WIDTH, y: layout.hubPos.y });
+    assert.deepEqual(repEdge?.to, { x: repNode.x - CARD_WIDTH / 2, y: repNode.y });
+    assert.deepEqual(clientWifiEdge?.from, { x: repNode.x + CARD_WIDTH / 2, y: repNode.y });
+    assert.deepEqual(clientWifiEdge?.to, { x: clientWifiNode.x - CARD_WIDTH / 2, y: clientWifiNode.y });
+    assert.deepEqual(clientEthEdge?.from, { x: repNode.x + CARD_WIDTH / 2, y: repNode.y });
+    assert.deepEqual(directEdge?.from, { x: layout.hubPos.x + HUB_HALF_WIDTH, y: layout.hubPos.y });
   });
 
   it('retains an inactive ancestor repeater under active filter when its children are active', () => {
@@ -311,5 +405,26 @@ describe('computeNetworkLayout', () => {
     assert.equal(empty.nodes.length, 0);
     assert.equal(empty.edges.length, 0);
     assert.ok(empty.width >= 820 && empty.height >= 460);
+  });
+
+  it('routes 3-column leaf grids with dedicated gutters and zero edge-card intersections', () => {
+    const devices: Device[] = [
+      ...Array.from({ length: 12 }, (_, i) =>
+        makeDevice({ id: `eth-${i}`, name: `Eth-${i}`, connection: 'ethernet' })
+      ),
+      makeDevice({ id: 'rep-dense', name: 'Répéteur Dense', connection: 'ethernet', isRepeater: true }),
+      ...Array.from({ length: 15 }, (_, i) =>
+        makeDevice({ id: `rep-c-${i}`, name: `RepClient-${i}`, connection: 'wifi', parentId: 'rep-dense' })
+      ),
+      ...Array.from({ length: 12 }, (_, i) =>
+        makeDevice({ id: `wifi-${i}`, name: `Wifi-${i}`, connection: 'wifi' })
+      ),
+    ];
+
+    const layout = computeNetworkLayout(devices, 'active');
+    assertNoOverlaps(layout);
+    for (const edge of layout.edges) {
+      assert.ok(edge.pathD.startsWith('M'), `Expected valid SVG pathD for edge ${edge.id}`);
+    }
   });
 });
