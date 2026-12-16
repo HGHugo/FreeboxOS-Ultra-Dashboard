@@ -354,10 +354,12 @@ const DeviceNode: React.FC<{
   const speedUp = device.active ? formatSpeed(rawUp) : '0 b/s';
   const cardHeight = isRepeaterNode ? REPEATER_CARD_HEIGHT : CARD_HEIGHT;
   const bandLabel = device.connection === 'wifi' ? formatBandBadge(device.accessPoint?.band) : null;
+  const formattedMac = device.mac ? device.mac.toUpperCase() : null;
 
   const tooltip = [
     device.name,
     device.ip,
+    formattedMac,
     parentName ? `Connecté via ${parentName}` : undefined,
     bandLabel ? `Bande ${bandLabel}` : undefined,
     device.accessPoint?.signal != null ? `Signal ${device.accessPoint.signal} dBm` : undefined,
@@ -366,7 +368,7 @@ const DeviceNode: React.FC<{
     .join(' • ');
 
   const cardClasses = isRepeaterNode
-    ? `bg-[#110e1c]/95 border rounded-xl px-2.5 py-2 ${
+    ? `bg-[#110e1c]/95 border rounded-xl px-2.5 py-1.5 ${
         isSelected || isHighlighted
           ? 'border-violet-400 shadow-[0_0_20px_rgba(139,92,246,0.28)]'
           : 'border-violet-500/40 hover:border-violet-400/70'
@@ -400,7 +402,7 @@ const DeviceNode: React.FC<{
           onSelect(device.id);
         }}
       >
-        <div className="w-10 h-10 flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 flex items-center justify-center shrink-0">
           <LogoImage
             domain={getLogoDomain(device.name, device.vendor, device.type)}
             fallbackType={device.type}
@@ -427,6 +429,11 @@ const DeviceNode: React.FC<{
         )}
         {device.ip && (
           <span className="text-[9px] text-gray-500 font-mono leading-tight">{device.ip}</span>
+        )}
+        {formattedMac && (
+          <span className="text-[8.5px] text-gray-500/80 font-mono leading-tight tracking-tight whitespace-nowrap">
+            {formattedMac}
+          </span>
         )}
         <div className="flex items-center gap-1 text-[9px] leading-tight">
           {device.connection === 'wifi' ? (
