@@ -8,10 +8,33 @@ export interface NetworkStat {
   upload: number;
 }
 
+export type DeviceType =
+  | 'phone'
+  | 'tablet'
+  | 'laptop'
+  | 'desktop'
+  | 'tv'
+  | 'console'
+  | 'speaker'
+  | 'camera'
+  | 'shutter'
+  | 'printer'
+  | 'vacuum'
+  | 'energy'
+  | 'light'
+  | 'plug'
+  | 'thermostat'
+  | 'nas'
+  | 'network'
+  | 'repeater'
+  | 'car'
+  | 'iot'
+  | 'other';
+
 export interface Device {
   id: string;
   name: string;
-  type: 'phone' | 'laptop' | 'desktop' | 'iot' | 'tv' | 'tablet' | 'car' | 'repeater' | 'other';
+  type: DeviceType;
   connection: 'ethernet' | 'wifi';
   speedDown: number;
   speedUp: number;

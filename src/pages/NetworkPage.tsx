@@ -1,13 +1,7 @@
 import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import {
   ChevronLeft,
-  Smartphone,
-  Laptop,
-  Monitor,
-  Tv,
   Globe,
-  Tablet,
-  Car,
   Wifi,
   Cable,
   Router,
@@ -20,6 +14,7 @@ import {
 import { useLanStore } from '../stores/lanStore';
 import { useConnectionStore } from '../stores/connectionStore';
 import { useCapabilitiesStore } from '../stores/capabilitiesStore';
+import { DeviceTypeIcon } from '../components/ui/DeviceTypeIcon';
 import { formatSpeed } from '../utils/constants';
 import {
   computeNetworkLayout,
@@ -60,6 +55,7 @@ function getLogoDomain(name: string, vendor?: string, type?: string): string | n
     [/samsung|galaxy/,       'samsung.com'],
     [/google|pixel|nest|chromecast/, 'google.com'],
     [/huawei/,               'huawei.com'],
+    [/honor/,                'honor.com'],
     [/xiaomi|redmi|poco/,    'xiaomi.com'],
     [/oneplus/,              'oneplus.com'],
     [/sony|playstation|ps[45]/, 'sony.com'],
@@ -78,6 +74,26 @@ function getLogoDomain(name: string, vendor?: string, type?: string): string | n
     [/hp\b|hewlett/,         'hp.com'],
     [/lenovo|thinkpad/,      'lenovo.com'],
     [/fujitsu/,              'fujitsu.com'],
+    [/epson/,                'epson.com'],
+    [/brother/,              'brother.com'],
+    [/canon/,                'canon.com'],
+    [/roborock/,             'roborock.com'],
+    [/irobot|roomba/,        'irobot.com'],
+    [/dreame/,               'dreametech.com'],
+    [/aqara/,                'aqara.com'],
+    [/reolink/,              'reolink.com'],
+    [/hikvision/,            'hikvision.com'],
+    [/ezviz/,                'ezviz.com'],
+    [/eufy/,                 'eufy.com'],
+    [/\bring\b/,             'ring.com'],
+    [/arlo/,                 'arlo.com'],
+    [/somfy/,                'somfy.com'],
+    [/shelly/,               'shelly.com'],
+    [/netatmo/,              'netatmo.com'],
+    [/tuya/,                 'tuya.com'],
+    [/\btado\b/,             'tado.com'],
+    [/legrand/,              'legrand.com'],
+    [/enedis|linky/,         'enedis.fr'],
     [/nvidia|shield/,        'nvidia.com'],
     [/amazon|alexa|echo|kindle|fire\s?tv/, 'amazon.com'],
     [/sonos/,                'sonos.com'],
@@ -114,41 +130,27 @@ function formatBandBadge(band?: string): string | null {
   return band.toUpperCase();
 }
 
-// ──── Fallback Lucide icon ────
-const DeviceNodeIcon: React.FC<{
-  type: Device['type'];
-  isRepeater?: boolean;
-  className?: string;
-}> = ({ type, isRepeater = false, className = '' }) => {
-  const cn = `w-7 h-7 ${className}`;
-  if (isRepeater || type === 'repeater') {
-    return <Radio className={`${cn} text-violet-400`} />;
-  }
-  switch (type) {
-    case 'phone':      return <Smartphone className={cn} />;
-    case 'tablet':     return <Tablet className={cn} />;
-    case 'laptop':     return <Laptop className={cn} />;
-    case 'desktop':    return <Monitor className={cn} />;
-    case 'tv':         return <Tv className={cn} />;
-    case 'car':        return <Car className={cn} />;
-    case 'iot':
-    default:           return <Globe className={cn} />;
-  }
-};
-
 // ──── Logo image with Lucide fallback ────
 const LogoImage: React.FC<{
   domain: string | null;
   fallbackType: Device['type'];
   isRepeater?: boolean;
+  active?: boolean;
   alt: string;
   size?: string;
-}> = ({ domain, fallbackType, isRepeater = false, alt, size = 'w-7 h-7' }) => {
+}> = ({ domain, fallbackType, isRepeater = false, active = true, alt, size = 'w-7 h-7' }) => {
   const [failed, setFailed] = useState(false);
   const url = domain ? logoUrl(domain, LIGHT_THEME_DOMAINS.has(domain)) : '';
 
   if (isRepeater || !domain || !url || failed) {
-    return <DeviceNodeIcon type={fallbackType} isRepeater={isRepeater} />;
+    return (
+      <DeviceTypeIcon
+        type={fallbackType}
+        isRepeater={isRepeater}
+        active={active}
+        className="w-7 h-7"
+      />
+    );
   }
 
   return (
@@ -392,6 +394,7 @@ const DeviceNode: React.FC<{
             domain={getLogoDomain(device.name, device.vendor, device.type)}
             fallbackType={device.type}
             isRepeater={isRepeaterNode}
+            active={device.active}
             alt={device.name}
           />
         </div>
