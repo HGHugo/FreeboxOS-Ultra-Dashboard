@@ -38,6 +38,8 @@ export interface Device {
   connection: 'ethernet' | 'wifi';
   speedDown: number;
   speedUp: number;
+  rateDown?: number;  // exact bytes/s (client download)
+  rateUp?: number;    // exact bytes/s (client upload)
   active: boolean;
   mac?: string;
   ip?: string;

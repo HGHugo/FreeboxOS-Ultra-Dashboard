@@ -1104,6 +1104,10 @@ class FreeboxApiService {
         return this.request('GET', API_ENDPOINTS.SWITCH_PORT);
     }
 
+    async getSwitchPortStats(portId: number): Promise<FreeboxApiResponse> {
+        return this.request('GET', `${API_ENDPOINTS.SWITCH_PORT}${portId}/stats`);
+    }
+
     // ==================== LCD ====================
 
     async getLcdConfig(): Promise<FreeboxApiResponse> {

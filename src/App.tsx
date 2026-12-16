@@ -110,7 +110,7 @@ const App: React.FC = () => {
   });
 
   usePolling(fetchDevices, {
-    enabled: isLoggedIn,
+    enabled: isLoggedIn && currentPage !== 'network',
     interval: POLLING_INTERVALS.devices
   });
 

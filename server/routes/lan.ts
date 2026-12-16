@@ -7,11 +7,24 @@ import {
   type RawLanHost
 } from '../services/repeaterTopology.js';
 
+import {
+  deviceRateTracker,
+  matchSwitchPortsToHosts,
+  type SwitchPortStatusLike,
+  type SwitchPortStatsLike,
+  type WifiStationRateLike
+} from '../services/deviceRateTracker.js';
+
 const router = Router();
 
-const REPEATER_API_COOLDOWN_MS = 5 * 60 * 1000;
+const AUX_API_COOLDOWN_MS = 5 * 60 * 1000;
+const WIFI_APS_CACHE_MS = 60 * 1000;
 let repeaterApiCooldownUntil = 0;
 let repeaterHostsCooldownUntil = 0;
+let switchApiCooldownUntil = 0;
+let wifiApiCooldownUntil = 0;
+let cachedWifiApIds: number[] = [];
+let wifiApsCachedUntil = 0;
 
 // GET /api/lan/config - Get LAN config
 router.get('/config', asyncHandler(async (_req, res) => {
@@ -29,11 +42,15 @@ router.get('/interfaces', asyncHandler(async (_req, res) => {
 router.get('/devices', asyncHandler(async (_req, res) => {
   const now = Date.now();
   const shouldFetchRepeaters = now >= repeaterApiCooldownUntil;
+  const shouldFetchSwitch = now >= switchApiCooldownUntil;
+  const shouldFetchWifiAps = now >= wifiApiCooldownUntil && now >= wifiApsCachedUntil;
 
-  // First get interfaces (and best-effort repeaters in parallel)
-  const [interfaces, repeatersResponse] = await Promise.all([
+  // Wave 1: interfaces + best-effort repeaters / switch status / Wi-Fi AP list in parallel
+  const [interfaces, repeatersResponse, switchResponse, wifiApsResponse] = await Promise.all([
     freeboxApi.getLanBrowserInterfaces(),
-    shouldFetchRepeaters ? freeboxApi.getRepeaters() : Promise.resolve(null)
+    shouldFetchRepeaters ? freeboxApi.getRepeaters() : Promise.resolve(null),
+    shouldFetchSwitch ? freeboxApi.getSwitchStatus() : Promise.resolve(null),
+    shouldFetchWifiAps ? freeboxApi.getWifiAps() : Promise.resolve(null)
   ]);
 
   if (!interfaces.success || !Array.isArray(interfaces.result)) {
@@ -46,19 +63,72 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     if (repeatersResponse.success && Array.isArray(repeatersResponse.result)) {
       apiRepeaters = repeatersResponse.result as FreeboxRepeater[];
     } else if (!repeatersResponse.success) {
-      repeaterApiCooldownUntil = Date.now() + REPEATER_API_COOLDOWN_MS;
+      repeaterApiCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
     }
   }
 
-  // Then get hosts for each interface
+  let switchPorts: SwitchPortStatusLike[] = [];
+  if (switchResponse) {
+    if (switchResponse.success && Array.isArray(switchResponse.result)) {
+      switchPorts = switchResponse.result as SwitchPortStatusLike[];
+    } else if (!switchResponse.success) {
+      switchApiCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
+    }
+  }
+
+  if (wifiApsResponse) {
+    if (wifiApsResponse.success && Array.isArray(wifiApsResponse.result)) {
+      cachedWifiApIds = wifiApsResponse.result
+        .map((ap: { id?: unknown }) => ap?.id)
+        .filter((id: unknown): id is number => typeof id === 'number');
+      wifiApsCachedUntil = Date.now() + WIFI_APS_CACHE_MS;
+    } else if (!wifiApsResponse.success) {
+      wifiApiCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
+    }
+  }
+
+  const connectedRepeaters = apiRepeaters.filter(
+    (rep) => typeof rep.id === 'number' && (rep.connection || '').toLowerCase() !== 'disconnected'
+  );
+  const shouldFetchRepeaterHosts =
+    connectedRepeaters.length > 0 && Date.now() >= repeaterHostsCooldownUntil;
+  const shouldFetchWifiStations =
+    cachedWifiApIds.length > 0 && Date.now() >= wifiApiCooldownUntil;
+
+  // Wave 2: LAN interface hosts + repeater hosts + Wi-Fi AP stations in parallel
+  const [lanSettled, repeaterSettled, wifiStationsSettled] = await Promise.all([
+    Promise.allSettled(
+      interfaces.result.map(async (iface: { name: string }) => ({
+        ifaceName: iface.name,
+        hosts: await freeboxApi.getLanHosts(iface.name)
+      }))
+    ),
+    shouldFetchRepeaterHosts
+      ? Promise.allSettled(
+          connectedRepeaters.map(async (rep) => ({
+            id: rep.id,
+            response: await freeboxApi.getRepeaterHosts(rep.id)
+          }))
+        )
+      : Promise.resolve([]),
+    shouldFetchWifiStations
+      ? Promise.allSettled(
+          cachedWifiApIds.map(async (apId) => freeboxApi.getWifiApStations(apId))
+        )
+      : Promise.resolve([])
+  ]);
+
   const allHosts: Record<string, unknown>[] = [];
-  for (const iface of interfaces.result) {
-    const hosts = await freeboxApi.getLanHosts(iface.name);
-    if (hosts.success && Array.isArray(hosts.result)) {
-      for (const host of hosts.result) {
+  for (const item of lanSettled) {
+    if (
+      item.status === 'fulfilled' &&
+      item.value.hosts.success &&
+      Array.isArray(item.value.hosts.result)
+    ) {
+      for (const host of item.value.hosts.result) {
         allHosts.push({
           ...host,
-          interface: iface.name
+          interface: item.value.ifaceName
         });
       }
     }
@@ -70,7 +140,7 @@ router.get('/devices', asyncHandler(async (_req, res) => {
   //   1. Active+reachable wins over inactive
   //   2. WiFi connectivity_type wins over ethernet (more specific info)
   //   3. Entry with access_point (especially type === 'repeater') wins over one without
-  //   4. Most recent last_activity wins as tiebreaker
+  //   4. Most recent last_activity wins as tiebreaker (then access_point rate/bytes)
   const byMac = new Map<string, Record<string, unknown>>();
 
   for (const host of allHosts) {
@@ -133,25 +203,39 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     const newActivity = (host.last_activity as number) || 0;
     if (newActivity > existingActivity) {
       byMac.set(macKey, host);
+      continue;
+    }
+    if (newActivity < existingActivity) {
+      continue;
+    }
+
+    // Tiebreaker on equal last_activity: prefer higher access_point rate/bytes sum
+    const existingApStats = existing.access_point as
+      | { rx_rate?: number; tx_rate?: number; rx_bytes?: number; tx_bytes?: number }
+      | undefined;
+    const newApStats = host.access_point as
+      | { rx_rate?: number; tx_rate?: number; rx_bytes?: number; tx_bytes?: number }
+      | undefined;
+    const existingRate = (existingApStats?.rx_rate || 0) + (existingApStats?.tx_rate || 0);
+    const newRate = (newApStats?.rx_rate || 0) + (newApStats?.tx_rate || 0);
+    if (newRate > existingRate) {
+      byMac.set(macKey, host);
+      continue;
+    }
+    if (newRate === existingRate) {
+      const existingBytes = (existingApStats?.rx_bytes || 0) + (existingApStats?.tx_bytes || 0);
+      const newBytes = (newApStats?.rx_bytes || 0) + (newApStats?.tx_bytes || 0);
+      if (newBytes > existingBytes) {
+        byMac.set(macKey, host);
+      }
     }
   }
 
-  // Best-effort fetch of /repeater/{id}/host for connected repeaters
+  // Collect repeater host responses
   const repeaterHostsByRepeaterId = new Map<number, RawLanHost[]>();
-  const connectedRepeaters = apiRepeaters.filter(
-    (rep) => typeof rep.id === 'number' && (rep.connection || '').toLowerCase() !== 'disconnected'
-  );
-
-  if (connectedRepeaters.length > 0 && Date.now() >= repeaterHostsCooldownUntil) {
-    const settled = await Promise.allSettled(
-      connectedRepeaters.map(async (rep) => ({
-        id: rep.id,
-        response: await freeboxApi.getRepeaterHosts(rep.id)
-      }))
-    );
-
+  if (shouldFetchRepeaterHosts) {
     let anySuccess = false;
-    for (const item of settled) {
+    for (const item of repeaterSettled) {
       if (item.status === 'fulfilled' && item.value.response.success && Array.isArray(item.value.response.result)) {
         anySuccess = true;
         repeaterHostsByRepeaterId.set(item.value.id, item.value.response.result as RawLanHost[]);
@@ -159,7 +243,23 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     }
 
     if (!anySuccess) {
-      repeaterHostsCooldownUntil = Date.now() + REPEATER_API_COOLDOWN_MS;
+      repeaterHostsCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
+    }
+  }
+
+  // Collect Wi-Fi station stats
+  const wifiStations: WifiStationRateLike[] = [];
+  if (shouldFetchWifiStations) {
+    let anyWifiStationSuccess = false;
+    for (const item of wifiStationsSettled) {
+      if (item.status === 'fulfilled' && item.value.success && Array.isArray(item.value.result)) {
+        anyWifiStationSuccess = true;
+        wifiStations.push(...(item.value.result as WifiStationRateLike[]));
+      }
+    }
+
+    if (!anyWifiStationSuccess) {
+      wifiApiCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
     }
   }
 
@@ -170,9 +270,54 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     repeaterHostsByRepeaterId
   );
 
+  // Wave 3: fetch per-port stats for unambiguous matched Ethernet / repeater-uplink switch ports
+  const matchedPorts = matchSwitchPortsToHosts(enrichedHosts, switchPorts);
+  const switchPortStatsById = new Map<number, SwitchPortStatsLike>();
+  if (matchedPorts.size > 0 && Date.now() >= switchApiCooldownUntil) {
+    const portIds = Array.from(matchedPorts.keys());
+    const portStatsSettled = await Promise.allSettled(
+      portIds.map(async (portId) => ({
+        portId,
+        response: await freeboxApi.getSwitchPortStats(portId)
+      }))
+    );
+
+    let anyPortStatsSuccess = false;
+    for (const item of portStatsSettled) {
+      if (
+        item.status === 'fulfilled' &&
+        item.value.response.success &&
+        item.value.response.result &&
+        typeof item.value.response.result === 'object'
+      ) {
+        anyPortStatsSuccess = true;
+        switchPortStatsById.set(
+          item.value.portId,
+          item.value.response.result as SwitchPortStatsLike
+        );
+      }
+    }
+
+    if (!anyPortStatsSuccess) {
+      switchApiCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
+    }
+  }
+
+  const allRepeaterHosts: RawLanHost[] = [];
+  for (const repClients of repeaterHostsByRepeaterId.values()) {
+    allRepeaterHosts.push(...repClients);
+  }
+
+  const hostsWithRates = deviceRateTracker.enrichHosts(enrichedHosts, {
+    wifiStations,
+    repeaterHosts: allRepeaterHosts,
+    switchPorts,
+    switchPortStatsById
+  });
+
   res.json({
     success: true,
-    result: enrichedHosts
+    result: hostsWithRates
   });
 }));
 

@@ -6,6 +6,7 @@ import {
   ArrowUp
 } from 'lucide-react';
 import { DeviceTypeIcon } from '../ui/DeviceTypeIcon';
+import { formatSpeed } from '../../utils/constants';
 import type { Device } from '../../types';
 
 interface DevicesListProps {
@@ -48,6 +49,8 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
       <div className="grid grid-cols-1 gap-2">
         {allDevices.map((dev) => {
           const parentDevice = dev.parentId ? deviceById.get(dev.parentId) : undefined;
+          const rateDown = dev.rateDown ?? (dev.speedDown * 1_000_000) / 8;
+          const rateUp = dev.rateUp ?? (dev.speedUp * 1_000_000) / 8;
           return (
           <div
             key={dev.id}
@@ -100,15 +103,15 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
             {dev.active ? (
               <div className="flex items-center gap-2">
                 {/* Speed indicators (only show if there's traffic) */}
-                {(dev.speedDown > 0 || dev.speedUp > 0) && (
-                  <div className="flex items-center gap-1.5 text-[10px] font-mono text-gray-500">
-                    <span className="flex items-center gap-0.5">
+                {(rateDown > 0 || rateUp > 0) && (
+                  <div className="flex items-center gap-1.5 text-[10px] font-mono tabular-nums whitespace-nowrap text-gray-500">
+                    <span className={`flex items-center gap-0.5 ${rateDown > 0 ? 'text-blue-400' : ''}`}>
                       <ArrowDown size={10} className="text-blue-400" />
-                      {dev.speedDown.toFixed(1)}
+                      {formatSpeed(rateDown)}
                     </span>
-                    <span className="flex items-center gap-0.5">
+                    <span className={`flex items-center gap-0.5 ${rateUp > 0 ? 'text-emerald-400' : ''}`}>
                       <ArrowUp size={10} className="text-emerald-400" />
-                      {dev.speedUp.toFixed(1)}
+                      {formatSpeed(rateUp)}
                     </span>
                   </div>
                 )}

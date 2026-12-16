@@ -47,6 +47,10 @@ export interface RawLanHost {
     type?: string;
     uid?: string;
     connectivity_type?: string;
+    rx_rate?: number;
+    tx_rate?: number;
+    rx_bytes?: number;
+    tx_bytes?: number;
     wifi_information?: {
       bssid?: string;
       ssid?: string;

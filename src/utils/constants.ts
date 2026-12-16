@@ -170,15 +170,16 @@ export const formatBytes = (bytes: number, decimals = 2): string => {
 export const formatSpeed = (bytesPerSec: number): string => {
   // Convert bytes/s to bits/s (multiply by 8) for network speed display
   // Network speeds are measured in bits, using Freebox format: kb/s, Mb/s, Gb/s
-  const bitsPerSec = bytesPerSec * 8;
+  if (!Number.isFinite(bytesPerSec) || bytesPerSec <= 0) return '0 b/s';
 
-  if (bitsPerSec === 0) return '0 b/s';
+  const bitsPerSec = bytesPerSec * 8;
+  if (bitsPerSec < 1) return '0 b/s';
 
   // Use decimal units (1000) for network speeds, not binary (1024)
   // Freebox uses lowercase 'k' and 'b/s' format
   const k = 1000;
   const sizes = ['b/s', 'kb/s', 'Mb/s', 'Gb/s'];
-  const i = Math.floor(Math.log(bitsPerSec) / Math.log(k));
+  const i = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log(bitsPerSec) / Math.log(k))));
   const value = bitsPerSec / Math.pow(k, i);
 
   // Use 1 decimal for values < 10, 0 decimals otherwise
