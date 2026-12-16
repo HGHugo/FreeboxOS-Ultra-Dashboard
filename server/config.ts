@@ -89,6 +89,7 @@ export const API_ENDPOINTS = {
   LAN_CONFIG: '/lan/config/',
   LAN_BROWSER: '/lan/browser/interfaces/',
   LAN_WOL: '/lan/wol/',
+  REPEATER: '/repeater/',
 
   // DHCP
   DHCP_CONFIG: '/dhcp/config/',

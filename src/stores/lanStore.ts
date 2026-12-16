@@ -29,6 +29,10 @@ const mapHostType = (hostType: string): Device['type'] => {
     television: 'tv',
     gaming_console: 'tv',
     networking_device: 'repeater',
+    freebox_wifi: 'repeater',
+    repeater: 'repeater',
+    wifi_repeater: 'repeater',
+    freebox_repeater: 'repeater',
     printer: 'iot',
     car: 'car',
     other: 'other'
@@ -73,17 +77,37 @@ export const useLanStore = create<LanState>((set, get) => ({
             speedUp = host.access_point.tx_rate ? (host.access_point.tx_rate * 8) / 1_000_000 : 0;
           }
 
+          const apType = host.access_point?.type;
+          const normalizedApType: 'gateway' | 'repeater' | undefined =
+            apType === 'gateway' || apType === 'repeater' ? apType : undefined;
+
+          const accessPoint = host.access_point
+            ? {
+                type: normalizedApType,
+                mac: host.access_point.mac,
+                uid: host.access_point.uid,
+                band: host.access_point.wifi_information?.band,
+                signal: host.access_point.wifi_information?.signal,
+                ssid: host.access_point.wifi_information?.ssid,
+              }
+            : undefined;
+
+          const isRepeater = Boolean(host.is_repeater);
+
           return {
             id: host.id,
             name: host.primary_name || host.vendor_name || 'Unknown Device',
-            type: mapHostType(host.host_type),
+            type: isRepeater ? 'repeater' : mapHostType(host.host_type),
             connection: connectionType,
             speedDown: Math.round(speedDown * 10) / 10,
             speedUp: Math.round(speedUp * 10) / 10,
             active: host.active && host.reachable,
             mac,
             ip: ipv4?.addr,
-            vendor: host.vendor_name
+            vendor: host.vendor_name,
+            isRepeater,
+            parentId: host.parent_id,
+            accessPoint
           };
         });
 
