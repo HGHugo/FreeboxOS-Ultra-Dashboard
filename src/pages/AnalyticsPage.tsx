@@ -38,8 +38,10 @@ import { useWifiStore } from '../stores/wifiStore';
 import { useLanStore } from '../stores/lanStore';
 import { useUptimeStore } from '../stores/uptimeStore';
 import { useCapabilitiesStore } from '../stores/capabilitiesStore';
+import { DeviceTypeIcon } from '../components/ui/DeviceTypeIcon';
 import { formatSpeed, formatBitrate } from '../utils/constants';
 import { DEVICE_TYPE_LABELS } from '../utils/deviceTypes';
+import { buildWifiBandSummary } from '../utils/wifiBands';
 import type { SystemSensor, SystemFan } from '../types/api';
 
 type TimeRange = '1h' | '6h' | '24h' | '7d';
@@ -55,8 +57,6 @@ const COLORS = {
   yellow: '#eab308'
 };
 
-const PIE_COLORS = [COLORS.blue, COLORS.green, COLORS.cyan, COLORS.orange, COLORS.purple, COLORS.pink];
-
 interface AnalyticsPageProps {
   onBack: () => void;
 }
@@ -64,8 +64,8 @@ interface AnalyticsPageProps {
 export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
   const { status, history, extendedHistory, temperatureHistory, rrdPermissionDenied, fetchExtendedHistory, fetchTemperatureHistory } = useConnectionStore();
   const { info, temperatureHistory: systemTempHistory } = useSystemStore();
-  const { networks } = useWifiStore();
-  const { devices } = useLanStore();
+  const { networks, devicesByBand, totalDevices: wifiTotalDevices, fetchWifiStatus } = useWifiStore();
+  const { devices, fetchDevices } = useLanStore();
   const { getHistoryForDisplay } = useUptimeStore();
   const { capabilities } = useCapabilitiesStore();
 
@@ -242,6 +242,14 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
     return () => clearInterval(refreshInterval);
   }, [timeRange, fetchExtendedHistory, fetchTemperatureHistory]);
 
+  // Ensure fresh Wi-Fi & LAN devices data when opening the WiFi tab
+  useEffect(() => {
+    if (activeTab === 'wifi') {
+      fetchWifiStatus();
+      fetchDevices();
+    }
+  }, [activeTab, fetchWifiStatus, fetchDevices]);
+
   // Calculate bandwidth stats
   const bandwidthStats = React.useMemo(() => {
     if (!extendedHistory.length) return { avgDown: 0, avgUp: 0, maxDown: 0, maxUp: 0, totalDown: 0, totalUp: 0 };
@@ -288,14 +296,22 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
     return Object.entries(typeCount).map(([name, value]) => ({ name, value }));
   }, [devices]);
 
-  // WiFi band distribution
-  const wifiBandDistribution = React.useMemo(() => {
-    return networks.map(network => ({
-      name: network.band,
-      value: network.connectedDevices,
-      ssid: network.ssid
-    }));
-  }, [networks]);
+  const deviceNameById = React.useMemo(
+    () => new Map<string, string>(devices.map((d) => [d.id, d.name])),
+    [devices]
+  );
+
+  // WiFi band distribution (grouped from live LAN devices + WiFi store fallback)
+  const wifiBandSummary = React.useMemo(
+    () =>
+      buildWifiBandSummary({
+        devices,
+        networks,
+        devicesByBand,
+        supports6ghz: capabilities?.wifi6ghz,
+      }),
+    [devices, networks, devicesByBand, capabilities?.wifi6ghz]
+  );
 
   // Uptime data for chart
   const uptimeData = React.useMemo(() => {
@@ -809,47 +825,76 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
         <div className="space-y-6">
           {/* WiFi Overview - Appareils par bande */}
           <div className="bg-[#121212] rounded-xl p-6 border border-gray-800">
-            <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
-              <Wifi className="w-5 h-5 text-blue-500" />
-              Appareils par bande WiFi
-            </h3>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {/* Always show 2.4GHz (all models support it) */}
-              <div className="bg-[#0a0a0a] rounded-lg p-4 border border-gray-700">
-                <div className="flex items-center gap-2 mb-2">
-                  <Activity className="w-4 h-4 text-green-500" />
-                  <span className="text-sm font-medium text-gray-400">2.4 GHz</span>
-                </div>
-                <div className="text-3xl font-bold text-white">
-                  {networks.find(n => n.band === '2.4GHz')?.connectedDevices || 0}
-                </div>
-                <div className="text-xs text-gray-500 mt-1">appareils</div>
-              </div>
-
-              <div className="bg-[#0a0a0a] rounded-lg p-4 border border-gray-700">
-                <div className="flex items-center gap-2 mb-2">
-                  <Activity className="w-4 h-4 text-purple-500" />
-                  <span className="text-sm font-medium text-gray-400">5 GHz</span>
-                </div>
-                <div className="text-3xl font-bold text-white">
-                  {networks.find(n => n.band === '5GHz')?.connectedDevices || 0}
-                </div>
-                <div className="text-xs text-gray-500 mt-1">appareils</div>
-              </div>
-
-              {/* Show 6GHz only if supported (Ultra v9, Delta v7) */}
-              {capabilities?.wifi6ghz && (
-                <div className="bg-[#0a0a0a] rounded-lg p-4 border border-gray-700">
-                  <div className="flex items-center gap-2 mb-2">
-                    <Activity className="w-4 h-4 text-cyan-500" />
-                    <span className="text-sm font-medium text-gray-400">6 GHz</span>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-white flex items-center gap-2">
+                <Wifi className="w-5 h-5 text-blue-500" />
+                Appareils par bande WiFi
+              </h3>
+              <span className="text-xs text-gray-500">
+                {wifiBandSummary.totalWifiDevices} appareil{wifiBandSummary.totalWifiDevices > 1 ? 's' : ''} actif{wifiBandSummary.totalWifiDevices > 1 ? 's' : ''}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {wifiBandSummary.bands.map((band) => {
+                const parentCount = band.devices.length;
+                return (
+                  <div key={band.key} className="bg-[#0a0a0a] rounded-lg p-4 border border-gray-700 flex flex-col">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <Activity className="w-4 h-4" style={{ color: band.color }} />
+                        <span className="text-sm font-medium text-gray-300">{band.label}</span>
+                      </div>
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: band.color }}
+                      />
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <div className="text-3xl font-bold text-white">{band.count}</div>
+                      <div className="text-xs text-gray-500">
+                        appareil{band.count > 1 ? 's' : ''}
+                      </div>
+                    </div>
+                    {parentCount > 0 ? (
+                      <div className="mt-3 pt-3 border-t border-gray-800/80 space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                        {band.devices.map((dev) => {
+                          const parentName = dev.parentId ? deviceNameById.get(dev.parentId) : undefined;
+                          return (
+                            <div
+                              key={dev.id}
+                              className="flex items-center justify-between gap-2 text-xs py-1 px-1.5 rounded bg-[#141414]/80"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <DeviceTypeIcon
+                                  type={dev.type}
+                                  isRepeater={dev.isRepeater}
+                                  active={dev.active}
+                                  size={14}
+                                />
+                                <span className="text-gray-200 truncate">{dev.name}</span>
+                                {parentName && (
+                                  <span className="text-[10px] text-violet-400/90 shrink-0 truncate max-w-24">
+                                    via {parentName}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-mono text-gray-500 whitespace-nowrap shrink-0">
+                                {dev.accessPoint?.signal != null
+                                  ? `${dev.accessPoint.signal} dBm`
+                                  : dev.ip || ''}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : band.count === 0 ? (
+                      <p className="mt-3 pt-3 border-t border-gray-800/60 text-xs text-gray-600">
+                        Aucun appareil connecté
+                      </p>
+                    ) : null}
                   </div>
-                  <div className="text-3xl font-bold text-white">
-                    {networks.find(n => n.band === '6GHz')?.connectedDevices || 0}
-                  </div>
-                  <div className="text-xs text-gray-500 mt-1">appareils</div>
-                </div>
-              )}
+                );
+              })}
             </div>
           </div>
 
@@ -908,27 +953,40 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
             <div className="bg-[#121212] rounded-xl p-6 border border-gray-800">
               <h3 className="text-lg font-semibold text-white mb-4">Appareils par bande</h3>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={wifiBandDistribution}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={5}
-                      dataKey="value"
-                      label={({ name, value }) => `${name}: ${value}`}
-                    >
-                      {wifiBandDistribution.map((_, index) => (
-                        <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#1f2937', border: '1px solid #374151', borderRadius: '8px' }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+                {wifiBandSummary.pieData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={wifiBandSummary.pieData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="value"
+                        label={({ name, value }) => `${name}: ${value}`}
+                      >
+                        {wifiBandSummary.pieData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{ backgroundColor: '#1f2937', border: '1px solid #374151', borderRadius: '8px' }}
+                        itemStyle={{ color: '#ffffff' }}
+                        formatter={(value: number) => [
+                          `${value} appareil${value > 1 ? 's' : ''}`,
+                          'Connectés'
+                        ]}
+                      />
+                      <Legend />
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <div className="h-full flex flex-col items-center justify-center text-gray-500">
+                    <Wifi className="w-10 h-10 mb-2 opacity-40" />
+                    <p className="text-sm">Aucun appareil WiFi connecté</p>
+                  </div>
+                )}
               </div>
             </div>
             <div className="bg-[#121212] rounded-xl p-6 border border-gray-800">
@@ -1121,7 +1179,7 @@ export const AnalyticsPage: React.FC<AnalyticsPageProps> = ({ onBack }) => {
               </div>
               <div className="text-center p-4 bg-[#1a1a1a] rounded-lg">
                 <div className="text-3xl font-bold text-blue-500">
-                  {networks.reduce((sum, n) => sum + n.connectedDevices, 0)}
+                  {Math.max(wifiBandSummary.totalWifiDevices, wifiTotalDevices)}
                 </div>
                 <div className="text-sm text-gray-500">WiFi</div>
               </div>

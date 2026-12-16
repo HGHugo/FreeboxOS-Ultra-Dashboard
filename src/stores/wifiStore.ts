@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { API_ROUTES } from '../utils/constants';
+import { normalizeWifiBandLabel, type WifiDevicesByBandMap } from '../utils/wifiBands';
 import type { WifiConfig, WifiAp, WifiBss } from '../types/api';
 import type { WifiNetwork } from '../types';
 
@@ -25,6 +26,7 @@ export interface WifiMloConfig {
 interface WifiState {
   config: WifiConfig | null;
   networks: WifiNetwork[];
+  devicesByBand: WifiDevicesByBandMap;
   totalDevices: number;
   isLoading: boolean;
   error: string | null;
@@ -56,13 +58,8 @@ interface WifiState {
 }
 
 // Helper to map band string to display format
-const formatBand = (band: string): '2.4GHz' | '5GHz' | '6GHz' => {
-  const bandLower = band.toLowerCase();
-  if (bandLower.includes('6g') || bandLower === '6g') return '6GHz';
-  if (bandLower.includes('5g') || bandLower === '5g') return '5GHz';
-  if (bandLower.includes('2g4') || bandLower.includes('2.4') || bandLower.includes('2d4g')) return '2.4GHz';
-  return '2.4GHz';
-};
+const formatBand = (band: string): '2.4GHz' | '5GHz' | '6GHz' =>
+  normalizeWifiBandLabel(band) ?? '2.4GHz';
 
 // Extended BSS type for v9+ Freebox with band info in status
 interface ExtendedBss extends WifiBss {
@@ -74,6 +71,7 @@ interface ExtendedBss extends WifiBss {
 export const useWifiStore = create<WifiState>((set, get) => ({
   config: null,
   networks: [],
+  devicesByBand: { '2.4GHz': 0, '5GHz': 0, '6GHz': 0 },
   totalDevices: 0,
   isLoading: false,
   error: null,
@@ -100,25 +98,44 @@ export const useWifiStore = create<WifiState>((set, get) => ({
       if (response.success && response.result) {
         const { config, aps, bss, wifiDeviceCount, devicesByBand } = response.result;
 
+        const normalizedDevicesByBand: WifiDevicesByBandMap = {
+          '2.4GHz': devicesByBand?.['2g4'] || 0,
+          '5GHz': devicesByBand?.['5g'] || 0,
+          '6GHz': devicesByBand?.['6g'] || 0,
+        };
+
         // Handle case where bss is empty or not an array
         if (!bss || !Array.isArray(bss) || bss.length === 0) {
-          set({ config: config || null, networks: [], totalDevices: wifiDeviceCount || 0, isLoading: false });
+          set({
+            config: config || null,
+            networks: [],
+            devicesByBand: normalizedDevicesByBand,
+            totalDevices: wifiDeviceCount || 0,
+            isLoading: false,
+          });
           return;
         }
 
-        // Build networks from BSS data
-        const networks: WifiNetwork[] = [];
+        const physWithMainBss = new Set<number>();
+        for (const b of bss || []) {
+          if (b.config?.enabled && b.status?.is_main_bss === true) {
+            physWithMainBss.add(b.phy_id);
+          }
+        }
+
+        // Collect unique radio candidates from BSS data
         const seenBands = new Set<string>();
+        const candidateEntries: Array<{
+          network: WifiNetwork;
+          channelUsage: number;
+          staCount?: number;
+        }> = [];
 
         // For Freebox v9+, BSS contains band info directly in status
         for (const b of bss || []) {
           if (b.config?.enabled) {
-            // Skip secondary BSSes (e.g. guest networks broadcast on the same
-            // radio as the main one) — they share the SSID with the main BSS
-            // and would otherwise be deduped randomly. `is_main_bss === false`
-            // is the explicit signal; older API responses leave the field
-            // undefined, in which case we keep the BSS.
-            if (b.status?.is_main_bss === false) continue;
+            // Skip secondary BSSes only when that physical radio explicitly exposes a main BSS
+            if (b.status?.is_main_bss === false && physWithMainBss.has(b.phy_id)) continue;
 
             // Get band from BSS status (Freebox v9+) or try to find matching AP
             let band: '2.4GHz' | '5GHz' | '6GHz' = '2.4GHz';
@@ -178,31 +195,70 @@ export const useWifiStore = create<WifiState>((set, get) => ({
                 else channelWidth = 20;
               }
 
-              // Get device count for this band from devicesByBand
-              let bandDeviceCount = 0;
-              if (devicesByBand) {
-                if (band === '6GHz') bandDeviceCount = devicesByBand['6g'] || 0;
-                else if (band === '5GHz') bandDeviceCount = devicesByBand['5g'] || 0;
-                else if (band === '2.4GHz') bandDeviceCount = devicesByBand['2g4'] || 0;
-              }
-
-              // Estimate load based on device count if no channel_usage provided
-              // ~8% per device, max 80%
-              const estimatedLoad = channelUsage > 0 ? channelUsage : Math.min(bandDeviceCount * 8, 80);
-
-              networks.push({
-                id: b.id,
-                ssid: b.config.ssid || 'Unknown',
-                band,
-                channelWidth,
-                channel: apStatus?.primary_channel || apConfig?.primary_channel || 0,
-                active: b.status?.state === 'active',
-                connectedDevices: bandDeviceCount,
-                load: estimatedLoad
+              candidateEntries.push({
+                network: {
+                  id: b.id,
+                  ssid: b.config.ssid || 'Unknown',
+                  band,
+                  channelWidth,
+                  channel: apStatus?.primary_channel || apConfig?.primary_channel || 0,
+                  active: b.status?.state === 'active',
+                  connectedDevices: 0,
+                  load: 0,
+                },
+                channelUsage,
+                staCount:
+                  typeof b.status?.sta_count === 'number'
+                    ? b.status.sta_count
+                    : undefined,
               });
             }
           }
         }
+
+        const radiosPerBand: WifiDevicesByBandMap = {
+          '2.4GHz': 0,
+          '5GHz': 0,
+          '6GHz': 0,
+        };
+        const staSumPerBand: WifiDevicesByBandMap = {
+          '2.4GHz': 0,
+          '5GHz': 0,
+          '6GHz': 0,
+        };
+
+        for (const entry of candidateEntries) {
+          const { band } = entry.network;
+          radiosPerBand[band]++;
+          if (typeof entry.staCount === 'number') {
+            staSumPerBand[band] += entry.staCount;
+          }
+        }
+
+        const networks: WifiNetwork[] = candidateEntries.map((entry) => {
+          const { band } = entry.network;
+          const bandTotal = normalizedDevicesByBand[band] || 0;
+          const usePerRadioStaCount =
+            radiosPerBand[band] > 1 &&
+            typeof entry.staCount === 'number' &&
+            staSumPerBand[band] > 0;
+          const bandDeviceCount = usePerRadioStaCount
+            ? entry.staCount!
+            : bandTotal;
+
+          // Estimate load based on device count if no channel_usage provided
+          // ~8% per device, max 80%
+          const estimatedLoad =
+            entry.channelUsage > 0
+              ? entry.channelUsage
+              : Math.min(bandDeviceCount * 8, 80);
+
+          return {
+            ...entry.network,
+            connectedDevices: bandDeviceCount,
+            load: estimatedLoad,
+          };
+        });
 
         // Sort by band (6GHz > 5GHz > 2.4GHz)
         networks.sort((a, b) => {
@@ -213,7 +269,13 @@ export const useWifiStore = create<WifiState>((set, get) => ({
         // Use wifiDeviceCount from backend (counted from LAN devices)
         const totalDevices = wifiDeviceCount || 0;
 
-        set({ config, networks, totalDevices, isLoading: false });
+        set({
+          config,
+          networks,
+          devicesByBand: normalizedDevicesByBand,
+          totalDevices,
+          isLoading: false,
+        });
       } else {
         set({ isLoading: false, error: response.error?.message });
       }

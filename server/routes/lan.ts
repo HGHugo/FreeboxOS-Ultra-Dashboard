@@ -14,6 +14,10 @@ import {
   type SwitchPortStatsLike,
   type WifiStationRateLike
 } from '../services/deviceRateTracker.js';
+import {
+  enrichHostsWithWifiBand,
+  type WifiStationWithBandLike
+} from '../services/wifiBandUtils.js';
 
 const router = Router();
 
@@ -23,7 +27,7 @@ let repeaterApiCooldownUntil = 0;
 let repeaterHostsCooldownUntil = 0;
 let switchApiCooldownUntil = 0;
 let wifiApiCooldownUntil = 0;
-let cachedWifiApIds: number[] = [];
+let cachedWifiAps: Array<{ id: number; band?: string }> = [];
 let wifiApsCachedUntil = 0;
 
 // GET /api/lan/config - Get LAN config
@@ -78,9 +82,20 @@ router.get('/devices', asyncHandler(async (_req, res) => {
 
   if (wifiApsResponse) {
     if (wifiApsResponse.success && Array.isArray(wifiApsResponse.result)) {
-      cachedWifiApIds = wifiApsResponse.result
-        .map((ap: { id?: unknown }) => ap?.id)
-        .filter((id: unknown): id is number => typeof id === 'number');
+      cachedWifiAps = wifiApsResponse.result
+        .map((ap: { id?: unknown; band?: unknown; config?: { band?: unknown }; status?: { band?: unknown } }) => {
+          if (typeof ap?.id !== 'number') return null;
+          const band =
+            typeof ap.config?.band === 'string'
+              ? ap.config.band
+              : typeof ap.status?.band === 'string'
+                ? ap.status.band
+                : typeof ap.band === 'string'
+                  ? ap.band
+                  : undefined;
+          return { id: ap.id, band };
+        })
+        .filter((ap: { id: number; band?: string } | null): ap is { id: number; band?: string } => ap !== null);
       wifiApsCachedUntil = Date.now() + WIFI_APS_CACHE_MS;
     } else if (!wifiApsResponse.success) {
       wifiApiCooldownUntil = Date.now() + AUX_API_COOLDOWN_MS;
@@ -93,7 +108,7 @@ router.get('/devices', asyncHandler(async (_req, res) => {
   const shouldFetchRepeaterHosts =
     connectedRepeaters.length > 0 && Date.now() >= repeaterHostsCooldownUntil;
   const shouldFetchWifiStations =
-    cachedWifiApIds.length > 0 && Date.now() >= wifiApiCooldownUntil;
+    cachedWifiAps.length > 0 && Date.now() >= wifiApiCooldownUntil;
 
   // Wave 2: LAN interface hosts + repeater hosts + Wi-Fi AP stations in parallel
   const [lanSettled, repeaterSettled, wifiStationsSettled] = await Promise.all([
@@ -113,7 +128,10 @@ router.get('/devices', asyncHandler(async (_req, res) => {
       : Promise.resolve([]),
     shouldFetchWifiStations
       ? Promise.allSettled(
-          cachedWifiApIds.map(async (apId) => freeboxApi.getWifiApStations(apId))
+          cachedWifiAps.map(async (ap) => ({
+            apBand: ap.band,
+            response: await freeboxApi.getWifiApStations(ap.id)
+          }))
         )
       : Promise.resolve([])
   ]);
@@ -247,14 +265,25 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     }
   }
 
-  // Collect Wi-Fi station stats
-  const wifiStations: WifiStationRateLike[] = [];
+  // Collect Wi-Fi station stats (preserving AP band for hosts missing wifi_information.band)
+  const wifiStations: Array<WifiStationRateLike & WifiStationWithBandLike> = [];
   if (shouldFetchWifiStations) {
     let anyWifiStationSuccess = false;
     for (const item of wifiStationsSettled) {
-      if (item.status === 'fulfilled' && item.value.success && Array.isArray(item.value.result)) {
+      if (
+        item.status === 'fulfilled' &&
+        item.value.response.success &&
+        Array.isArray(item.value.response.result)
+      ) {
         anyWifiStationSuccess = true;
-        wifiStations.push(...(item.value.result as WifiStationRateLike[]));
+        for (const station of item.value.response.result as Array<
+          WifiStationRateLike & WifiStationWithBandLike
+        >) {
+          wifiStations.push({
+            ...station,
+            ...(item.value.apBand ? { apBand: item.value.apBand } : {})
+          });
+        }
       }
     }
 
@@ -270,8 +299,19 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     repeaterHostsByRepeaterId
   );
 
+  const allRepeaterHosts: RawLanHost[] = [];
+  for (const repClients of repeaterHostsByRepeaterId.values()) {
+    allRepeaterHosts.push(...repClients);
+  }
+
+  const bandEnrichedHosts = enrichHostsWithWifiBand(enrichedHosts, {
+    wifiStations,
+    repeaters: apiRepeaters,
+    repeaterHosts: allRepeaterHosts
+  });
+
   // Wave 3: fetch per-port stats for unambiguous matched Ethernet / repeater-uplink switch ports
-  const matchedPorts = matchSwitchPortsToHosts(enrichedHosts, switchPorts);
+  const matchedPorts = matchSwitchPortsToHosts(bandEnrichedHosts, switchPorts);
   const switchPortStatsById = new Map<number, SwitchPortStatsLike>();
   if (matchedPorts.size > 0 && Date.now() >= switchApiCooldownUntil) {
     const portIds = Array.from(matchedPorts.keys());
@@ -303,12 +343,7 @@ router.get('/devices', asyncHandler(async (_req, res) => {
     }
   }
 
-  const allRepeaterHosts: RawLanHost[] = [];
-  for (const repClients of repeaterHostsByRepeaterId.values()) {
-    allRepeaterHosts.push(...repClients);
-  }
-
-  const hostsWithRates = deviceRateTracker.enrichHosts(enrichedHosts, {
+  const hostsWithRates = deviceRateTracker.enrichHosts(bandEnrichedHosts, {
     wifiStations,
     repeaterHosts: allRepeaterHosts,
     switchPorts,
