@@ -51,6 +51,10 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
   const activeDevices = devices.filter(d => d.active);
   const inactiveDevices = devices.filter(d => !d.active);
   const allDevices = [...activeDevices, ...inactiveDevices];
+  const deviceById = React.useMemo(
+    () => new Map<string, Device>(devices.map((d) => [d.id, d])),
+    [devices]
+  );
 
   const wifiCount = activeDevices.filter(d => d.connection === 'wifi').length;
   const ethernetCount = activeDevices.filter(d => d.connection === 'ethernet').length;
@@ -76,7 +80,9 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
 
       {/* Device Grid - Small Cards Style */}
       <div className="grid grid-cols-1 gap-2">
-        {allDevices.map((dev) => (
+        {allDevices.map((dev) => {
+          const parentDevice = dev.parentId ? deviceById.get(dev.parentId) : undefined;
+          return (
           <div
             key={dev.id}
             onClick={() => onDeviceClick?.(dev)}
@@ -103,6 +109,14 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
                 <div className="flex items-center gap-2">
                   {dev.ip && (
                     <span className="text-[10px] text-gray-600 font-mono">{dev.ip}</span>
+                  )}
+                  {parentDevice && (
+                    <span
+                      className="text-[10px] text-violet-400/80 truncate max-w-28"
+                      title={`Connecté via ${parentDevice.name}`}
+                    >
+                      via {parentDevice.name}
+                    </span>
                   )}
                   {dev.vendor && (
                     <span className="text-[10px] text-gray-700 truncate max-w-24">{dev.vendor}</span>
@@ -147,7 +161,8 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
               </span>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {devices.length === 0 && (

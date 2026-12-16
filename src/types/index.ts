@@ -19,6 +19,16 @@ export interface Device {
   mac?: string;
   ip?: string;
   vendor?: string;
+  isRepeater?: boolean;
+  parentId?: string;
+  accessPoint?: {
+    type?: 'gateway' | 'repeater';
+    mac?: string;
+    uid?: string;
+    band?: string;
+    signal?: number;
+    ssid?: string;
+  };
 }
 
 export interface WifiNetwork {

@@ -11,6 +11,7 @@ import {
   Wifi,
   Cable,
   Router,
+  Radio,
   RefreshCw,
   ZoomIn,
   ZoomOut,
@@ -20,6 +21,13 @@ import { useLanStore } from '../stores/lanStore';
 import { useConnectionStore } from '../stores/connectionStore';
 import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 import { formatSpeed } from '../utils/constants';
+import {
+  computeNetworkLayout,
+  CARD_WIDTH,
+  CARD_HEIGHT,
+  REPEATER_CARD_HEIGHT,
+  type PositionedNode
+} from '../utils/networkLayout';
 import type { Device } from '../types';
 
 interface NetworkPageProps {
@@ -27,7 +35,7 @@ interface NetworkPageProps {
 }
 
 // ──── Pan & Zoom constants ────
-const MIN_ZOOM = 0.3;
+const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.15;
 const ZOOM_WHEEL_FACTOR = 0.001;
@@ -97,9 +105,25 @@ function getLogoDomain(name: string, vendor?: string, type?: string): string | n
   return null;
 }
 
+function formatBandBadge(band?: string): string | null {
+  if (!band) return null;
+  const lower = band.toLowerCase();
+  if (lower.includes('6g')) return '6G';
+  if (lower.includes('5g')) return '5G';
+  if (lower.includes('2d4') || lower.includes('2g4') || lower.includes('2.4')) return '2.4G';
+  return band.toUpperCase();
+}
+
 // ──── Fallback Lucide icon ────
-const DeviceNodeIcon: React.FC<{ type: Device['type']; className?: string }> = ({ type, className = '' }) => {
+const DeviceNodeIcon: React.FC<{
+  type: Device['type'];
+  isRepeater?: boolean;
+  className?: string;
+}> = ({ type, isRepeater = false, className = '' }) => {
   const cn = `w-7 h-7 ${className}`;
+  if (isRepeater || type === 'repeater') {
+    return <Radio className={`${cn} text-violet-400`} />;
+  }
   switch (type) {
     case 'phone':      return <Smartphone className={cn} />;
     case 'tablet':     return <Tablet className={cn} />;
@@ -107,7 +131,6 @@ const DeviceNodeIcon: React.FC<{ type: Device['type']; className?: string }> = (
     case 'desktop':    return <Monitor className={cn} />;
     case 'tv':         return <Tv className={cn} />;
     case 'car':        return <Car className={cn} />;
-    case 'repeater':   return <Wifi className={cn} />;
     case 'iot':
     default:           return <Globe className={cn} />;
   }
@@ -117,14 +140,15 @@ const DeviceNodeIcon: React.FC<{ type: Device['type']; className?: string }> = (
 const LogoImage: React.FC<{
   domain: string | null;
   fallbackType: Device['type'];
+  isRepeater?: boolean;
   alt: string;
   size?: string;
-}> = ({ domain, fallbackType, alt, size = 'w-7 h-7' }) => {
+}> = ({ domain, fallbackType, isRepeater = false, alt, size = 'w-7 h-7' }) => {
   const [failed, setFailed] = useState(false);
   const url = domain ? logoUrl(domain, LIGHT_THEME_DOMAINS.has(domain)) : '';
 
-  if (!domain || !url || failed) {
-    return <DeviceNodeIcon type={fallbackType} />;
+  if (isRepeater || !domain || !url || failed) {
+    return <DeviceNodeIcon type={fallbackType} isRepeater={isRepeater} />;
   }
 
   return (
@@ -145,7 +169,8 @@ const FlowLine: React.FC<{
   isWifi: boolean;
   active: boolean;
   index: number;
-}> = ({ x1, y1, x2, y2, isWifi, active, index }) => {
+  dimmed?: boolean;
+}> = ({ x1, y1, x2, y2, isWifi, active, index, dimmed = false }) => {
   const color = active ? (isWifi ? '#3b82f6' : '#10b981') : '#374151';
   const id = `flow-${index}`;
 
@@ -167,7 +192,13 @@ const FlowLine: React.FC<{
   const baseDur = 1.8 + (index % 3) * 0.3;
 
   return (
-    <g>
+    <g
+      style={{
+        opacity: dimmed ? 0.18 : 1,
+        transition: 'opacity 0.2s ease',
+      }}
+      pointerEvents="none"
+    >
       {/* Background path */}
       {isWifi && active ? (
         // WiFi: dashed faint trail
@@ -176,7 +207,7 @@ const FlowLine: React.FC<{
           fill="none"
           stroke={color}
           strokeWidth={1.5}
-          strokeOpacity={0.12}
+          strokeOpacity={0.14}
           strokeLinecap="round"
           strokeDasharray="6 10"
         />
@@ -187,7 +218,7 @@ const FlowLine: React.FC<{
           fill="none"
           stroke={color}
           strokeWidth={active ? 2.5 : 1.5}
-          strokeOpacity={active ? 0.25 : 0.15}
+          strokeOpacity={active ? 0.28 : 0.15}
           strokeLinecap="round"
         />
       )}
@@ -284,38 +315,114 @@ const FlowLine: React.FC<{
   );
 };
 
-// ──── Device node card ────
+// ──── Device / Repeater node card ────
 const DeviceNode: React.FC<{
-  device: Device;
-  x: number;
-  y: number;
-}> = ({ device, x, y }) => {
+  node: PositionedNode;
+  parentName?: string;
+  isHighlighted: boolean;
+  isDimmed: boolean;
+  isSelected: boolean;
+  didDragRef: React.MutableRefObject<boolean>;
+  onHover: (id: string | null) => void;
+  onSelect: (id: string) => void;
+}> = ({
+  node,
+  parentName,
+  isHighlighted,
+  isDimmed,
+  isSelected,
+  didDragRef,
+  onHover,
+  onSelect,
+}) => {
+  const { device, x, y, isRepeaterNode, childCount } = node;
   const speedDown = device.active ? formatSpeed(device.speedDown * 1_000_000 / 8) : '0 bps';
   const speedUp = device.active ? formatSpeed(device.speedUp * 1_000_000 / 8) : '0 bps';
+  const cardHeight = isRepeaterNode ? REPEATER_CARD_HEIGHT : CARD_HEIGHT;
+  const bandLabel = device.connection === 'wifi' ? formatBandBadge(device.accessPoint?.band) : null;
+
+  const tooltip = [
+    device.name,
+    device.ip,
+    parentName ? `Connecté via ${parentName}` : undefined,
+    bandLabel ? `Bande ${bandLabel}` : undefined,
+    device.accessPoint?.signal != null ? `Signal ${device.accessPoint.signal} dBm` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' • ');
+
+  const cardClasses = isRepeaterNode
+    ? `bg-[#110e1c]/95 border rounded-xl px-2.5 py-2 ${
+        isSelected || isHighlighted
+          ? 'border-violet-400 shadow-[0_0_20px_rgba(139,92,246,0.28)]'
+          : 'border-violet-500/40 hover:border-violet-400/70'
+      }`
+    : `bg-[#0b0b0b]/90 border rounded-xl px-2 py-1.5 ${
+        isSelected || isHighlighted
+          ? 'border-blue-400/80 shadow-[0_0_16px_rgba(59,130,246,0.22)]'
+          : 'border-gray-800/70 hover:border-gray-600/80'
+      }`;
 
   return (
-    <foreignObject x={x - 70} y={y - 40} width="140" height="100" overflow="visible">
-      <div className="flex flex-col items-center gap-1 select-none">
-        <div className="w-12 h-12 flex items-center justify-center">
+    <foreignObject
+      x={x - CARD_WIDTH / 2}
+      y={y - cardHeight / 2}
+      width={CARD_WIDTH}
+      height={cardHeight}
+      overflow="visible"
+      style={{
+        opacity: isDimmed ? 0.2 : 1,
+        transition: 'opacity 0.2s ease',
+      }}
+    >
+      <div
+        className={`w-full h-full flex flex-col items-center justify-center gap-0.5 select-none cursor-pointer transition-colors ${cardClasses}`}
+        title={tooltip}
+        onMouseEnter={() => onHover(device.id)}
+        onMouseLeave={() => onHover(null)}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (didDragRef.current) return;
+          onSelect(device.id);
+        }}
+      >
+        <div className="w-10 h-10 flex items-center justify-center shrink-0">
           <LogoImage
             domain={getLogoDomain(device.name, device.vendor, device.type)}
             fallbackType={device.type}
+            isRepeater={isRepeaterNode}
             alt={device.name}
           />
         </div>
-        <span className={`text-[11px] font-semibold text-center leading-tight max-w-[130px] truncate ${
-          device.active ? 'text-white' : 'text-gray-500'
-        }`}>
+        <span
+          className={`text-[11px] font-semibold text-center leading-tight max-w-[138px] truncate ${
+            isRepeaterNode
+              ? 'text-violet-100'
+              : device.active
+                ? 'text-white'
+                : 'text-gray-500'
+          }`}
+        >
           {device.name}
         </span>
-        {device.ip && (
-          <span className="text-[9px] text-gray-500 font-mono">{device.ip}</span>
+        {isRepeaterNode && (
+          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-500/30 font-medium leading-none">
+            {childCount} appareil{childCount > 1 ? 's' : ''}
+          </span>
         )}
-        <div className="flex items-center gap-1.5 text-[9px]">
+        {device.ip && (
+          <span className="text-[9px] text-gray-500 font-mono leading-tight">{device.ip}</span>
+        )}
+        <div className="flex items-center gap-1 text-[9px] leading-tight">
           {device.connection === 'wifi' ? (
             <Wifi size={8} className={device.active ? 'text-blue-400' : 'text-gray-600'} />
           ) : (
             <Cable size={8} className={device.active ? 'text-emerald-400' : 'text-gray-600'} />
+          )}
+          {bandLabel && (
+            <span className="px-1 rounded bg-blue-500/15 text-blue-300 text-[8px] font-medium">
+              {bandLabel}
+            </span>
           )}
           <span className={device.active ? 'text-gray-400' : 'text-gray-600'}>
             ↓ {speedDown}
@@ -344,7 +451,8 @@ const FreeboxHub: React.FC<{
   modelName: string;
   model: string;
   connectionStatus: { rate_down: number; rate_up: number; state: string } | null;
-}> = ({ x, y, modelName, model, connectionStatus }) => {
+  dimmed?: boolean;
+}> = ({ x, y, modelName, model, connectionStatus, dimmed = false }) => {
   const speedDown = connectionStatus ? formatSpeed(connectionStatus.rate_down) : '--';
   const speedUp = connectionStatus ? formatSpeed(connectionStatus.rate_up) : '--';
   const isUp = connectionStatus?.state === 'up';
@@ -353,7 +461,14 @@ const FreeboxHub: React.FC<{
   const iconSrc = FREEBOX_ICONS[model] || DEFAULT_FREEBOX_ICON;
 
   return (
-    <foreignObject x={x - 60} y={y - 50} width="120" height="110" overflow="visible">
+    <foreignObject
+      x={x - 60}
+      y={y - 50}
+      width="120"
+      height="110"
+      overflow="visible"
+      style={{ opacity: dimmed ? 0.2 : 1, transition: 'opacity 0.2s ease' }}
+    >
       <div className="flex flex-col items-center gap-1 select-none">
         <div className="w-14 h-14 flex items-center justify-center">
           {imgFailed ? (
@@ -367,7 +482,7 @@ const FreeboxHub: React.FC<{
             />
           )}
         </div>
-        <span className="text-xs font-bold text-white">{modelName}</span>
+        <span className="text-xs font-bold text-white text-center">{modelName}</span>
         <div className="flex items-center gap-2 text-[9px]">
           <span className="text-blue-400">↓ {speedDown}</span>
           <span className="text-emerald-400">↑ {speedUp}</span>
@@ -378,12 +493,19 @@ const FreeboxHub: React.FC<{
 };
 
 // ──── ISP node ────
-const IspNode: React.FC<{ x: number; y: number }> = ({ x, y }) => {
+const IspNode: React.FC<{ x: number; y: number; dimmed?: boolean }> = ({ x, y, dimmed = false }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const url = logoUrl('free.fr');
 
   return (
-    <foreignObject x={x - 45} y={y - 35} width="90" height="80" overflow="visible">
+    <foreignObject
+      x={x - 45}
+      y={y - 35}
+      width="90"
+      height="80"
+      overflow="visible"
+      style={{ opacity: dimmed ? 0.2 : 1, transition: 'opacity 0.2s ease' }}
+    >
       <div className="flex flex-col items-center gap-1 select-none">
         <div className="w-11 h-11 flex items-center justify-center">
           {(!url || imgFailed) ? (
@@ -403,70 +525,6 @@ const IspNode: React.FC<{ x: number; y: number }> = ({ x, y }) => {
   );
 };
 
-// ──── Layout helpers ────
-function computeLayout(
-  devices: Device[],
-  containerWidth: number,
-  containerHeight: number,
-) {
-  const centerX = containerWidth / 2;
-  const centerY = containerHeight / 2;
-
-  // ISP on the far left
-  const ispX = 60;
-  const ispY = centerY;
-
-  // Freebox hub slightly left of center
-  const hubX = centerX * 0.42;
-  const hubY = centerY;
-
-  // Separate devices by connection type
-  const wifiDevices = devices.filter(d => d.connection === 'wifi');
-  const ethernetDevices = devices.filter(d => d.connection === 'ethernet');
-
-  // Place devices in an arc on the right side
-  const devicePositions: { device: Device; x: number; y: number }[] = [];
-
-  const rightZoneStart = centerX * 0.75;
-  const rightZoneEnd = containerWidth - 80;
-  const usableHeight = containerHeight - 120;
-
-  // Ethernet devices: closer to hub, stacked vertically
-  const ethStartX = rightZoneStart;
-  const ethSpacingY = Math.min(110, usableHeight / Math.max(ethernetDevices.length, 1));
-  const ethStartY = centerY - ((ethernetDevices.length - 1) * ethSpacingY) / 2;
-  ethernetDevices.forEach((device, i) => {
-    devicePositions.push({
-      device,
-      x: ethStartX + (i % 2) * 60,
-      y: ethStartY + i * ethSpacingY,
-    });
-  });
-
-  // Wifi devices: spread in an arc further right
-  const wifiRadius = Math.min(
-    (rightZoneEnd - rightZoneStart) * 0.7,
-    usableHeight * 0.42,
-  );
-  const arcCenter = { x: rightZoneStart + 30, y: centerY };
-  const totalWifi = wifiDevices.length;
-  const arcSpan = Math.min(Math.PI * 0.85, totalWifi * 0.35);
-  const arcStart = -arcSpan / 2;
-
-  wifiDevices.forEach((device, i) => {
-    const angle = totalWifi === 1
-      ? 0
-      : arcStart + (i / (totalWifi - 1)) * arcSpan;
-    devicePositions.push({
-      device,
-      x: arcCenter.x + Math.cos(angle) * wifiRadius,
-      y: arcCenter.y + Math.sin(angle) * wifiRadius,
-    });
-  });
-
-  return { ispX, ispY, hubX, hubY, devicePositions };
-}
-
 // ──── Main page ────
 export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
   const { devices, fetchDevices } = useLanStore();
@@ -474,34 +532,34 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
   const { capabilities } = useCapabilitiesStore();
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const [dimensions, setDimensions] = useState({ width: 1200, height: 700 });
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [filter, setFilter] = useState<'all' | 'active'>('active');
+
+  // ──── Selection & hover highlighting state ────
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // ──── Pan & Zoom state ────
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
+  const isPointerDownRef = useRef(false);
+  const didDragRef = useRef(false);
   const panStart = useRef({ x: 0, y: 0 });
   const panOrigin = useRef({ x: 0, y: 0 });
+  const hasAutoFittedRef = useRef(false);
+  const prevFilterRef = useRef(filter);
 
   // Clamp zoom value
   const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
-
-  // Reset view to center
-  const resetView = useCallback(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, []);
 
   // Zoom toward a screen point (for wheel zoom)
   const zoomAtPoint = useCallback((newZoom: number, screenX: number, screenY: number) => {
     const clamped = clampZoom(newZoom);
     if (!containerRef.current) { setZoom(clamped); return; }
     const rect = containerRef.current.getBoundingClientRect();
-    // Point in container coords
     const cx = screenX - rect.left;
     const cy = screenY - rect.top;
-    // Adjust pan so the point under cursor stays fixed
     const ratio = clamped / zoom;
     setPan(p => ({
       x: cx - ratio * (cx - p.x),
@@ -510,44 +568,27 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
     setZoom(clamped);
   }, [zoom]);
 
-  // ──── Mouse pan handlers ────
-  const handlePointerDown = useCallback((e: React.PointerEvent) => {
-    // Only pan with left mouse or single touch
-    if (e.button !== 0) return;
-    setIsPanning(true);
-    panStart.current = { x: e.clientX, y: e.clientY };
-    panOrigin.current = { ...pan };
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-  }, [pan]);
+  // Zoom toward the container center (for +/- buttons)
+  const zoomAtCenter = useCallback((newZoom: number) => {
+    if (!containerRef.current) {
+      setZoom(clampZoom(newZoom));
+      return;
+    }
+    const rect = containerRef.current.getBoundingClientRect();
+    zoomAtPoint(newZoom, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }, [zoomAtPoint]);
 
-  const handlePointerMove = useCallback((e: React.PointerEvent) => {
-    if (!isPanning) return;
-    const dx = e.clientX - panStart.current.x;
-    const dy = e.clientY - panStart.current.y;
-    setPan({ x: panOrigin.current.x + dx, y: panOrigin.current.y + dy });
-  }, [isPanning]);
-
-  const handlePointerUp = useCallback(() => {
-    setIsPanning(false);
-  }, []);
-
-  // ──── Wheel zoom ────
-  const handleWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    const delta = -e.deltaY * ZOOM_WHEEL_FACTOR;
-    const newZoom = clampZoom(zoom * (1 + delta));
-    zoomAtPoint(newZoom, e.clientX, e.clientY);
-  }, [zoom, zoomAtPoint]);
-
-  // Responsive dimensions
+  // Responsive container dimensions
   useEffect(() => {
     const updateDimensions = () => {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
-        setDimensions({
-          width: Math.max(rect.width, 600),
-          height: Math.max(rect.height, 500),
-        });
+        if (rect.width > 0 && rect.height > 0) {
+          setDimensions({
+            width: rect.width,
+            height: rect.height,
+          });
+        }
       }
     };
     updateDimensions();
@@ -571,21 +612,161 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
 
   const modelName = capabilities?.modelName || 'Freebox';
 
-  const filteredDevices = useMemo(() => {
-    if (filter === 'active') return devices.filter(d => d.active);
-    return devices;
-  }, [devices, filter]);
-
-  const { ispX, ispY, hubX, hubY, devicePositions } = useMemo(
-    () => computeLayout(filteredDevices, dimensions.width, dimensions.height),
-    [filteredDevices, dimensions],
+  const layout = useMemo(
+    () => computeNetworkLayout(devices, filter),
+    [devices, filter]
   );
+
+  // Fit topology graph into container viewport
+  const fitToView = useCallback((targetW: number, targetH: number) => {
+    const cw = dimensions.width;
+    const ch = dimensions.height;
+    if (!cw || !ch || !targetW || !targetH) return;
+    const padding = 24;
+    const scaleX = (cw - padding * 2) / targetW;
+    const scaleY = (ch - padding * 2) / targetH;
+    const nextZoom = Math.min(1, Math.max(MIN_ZOOM, Math.min(scaleX, scaleY)));
+    const scaledW = targetW * nextZoom;
+    const scaledH = targetH * nextZoom;
+    setZoom(nextZoom);
+    setPan({
+      x: (cw - scaledW) / 2,
+      y: (ch - scaledH) / 2,
+    });
+  }, [dimensions.width, dimensions.height]);
+
+  // Auto-fit on initial device load and whenever filter changes
+  useEffect(() => {
+    if (dimensions.width === 0 || dimensions.height === 0) return;
+
+    if (prevFilterRef.current !== filter) {
+      prevFilterRef.current = filter;
+      fitToView(layout.width, layout.height);
+      return;
+    }
+
+    if (!hasAutoFittedRef.current && devices.length > 0) {
+      hasAutoFittedRef.current = true;
+      fitToView(layout.width, layout.height);
+    }
+  }, [dimensions.width, dimensions.height, devices.length, filter, layout.width, layout.height, fitToView]);
+
+  // ──── Mouse pan handlers (do not capture before drag threshold so card clicks work) ────
+  const handlePointerDown = useCallback((e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    isPointerDownRef.current = true;
+    didDragRef.current = false;
+    panStart.current = { x: e.clientX, y: e.clientY };
+    panOrigin.current = { ...pan };
+  }, [pan]);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent) => {
+    if (!isPointerDownRef.current) return;
+    const dx = e.clientX - panStart.current.x;
+    const dy = e.clientY - panStart.current.y;
+    if (!didDragRef.current && Math.hypot(dx, dy) >= 5) {
+      didDragRef.current = true;
+      setIsPanning(true);
+      containerRef.current?.setPointerCapture?.(e.pointerId);
+    }
+    if (didDragRef.current) {
+      setPan({ x: panOrigin.current.x + dx, y: panOrigin.current.y + dy });
+    }
+  }, []);
+
+  const handlePointerUp = useCallback((e: React.PointerEvent) => {
+    isPointerDownRef.current = false;
+    setIsPanning(false);
+    if (containerRef.current?.hasPointerCapture?.(e.pointerId)) {
+      containerRef.current.releasePointerCapture(e.pointerId);
+    }
+    if (didDragRef.current) {
+      setTimeout(() => {
+        didDragRef.current = false;
+      }, 0);
+    }
+  }, []);
+
+  // ──── Wheel zoom ────
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault();
+    const delta = -e.deltaY * ZOOM_WHEEL_FACTOR;
+    const newZoom = clampZoom(zoom * (1 + delta));
+    zoomAtPoint(newZoom, e.clientX, e.clientY);
+  }, [zoom, zoomAtPoint]);
+
+  // ──── Highlight computation (ancestors back to Hub/ISP + downstream descendants) ────
+  const activeFocusId = hoveredId ?? selectedId;
+
+  const { highlightedNodeIds, highlightedEdgeIds } = useMemo(() => {
+    const nodeIds = new Set<string>();
+    const edgeIds = new Set<string>();
+    if (!activeFocusId) {
+      return { highlightedNodeIds: nodeIds, highlightedEdgeIds: edgeIds };
+    }
+
+    const nodeById = new Map<string, PositionedNode>(
+      layout.nodes.map((n) => [n.device.id, n])
+    );
+    const childrenByParent = new Map<string, string[]>();
+    for (const edge of layout.edges) {
+      const list = childrenByParent.get(edge.parentId) ?? [];
+      list.push(edge.targetId);
+      childrenByParent.set(edge.parentId, list);
+    }
+
+    nodeIds.add(activeFocusId);
+
+    // Walk ancestors up to Freebox hub & ISP
+    let currId: string | undefined = activeFocusId;
+    const visitedUp = new Set<string>([activeFocusId]);
+    while (currId) {
+      const node = nodeById.get(currId);
+      if (!node) break;
+      edgeIds.add(`${node.parentId}->${node.device.id}`);
+      if (node.parentId === 'hub') {
+        nodeIds.add('hub');
+        nodeIds.add('isp');
+        edgeIds.add('isp->hub');
+        break;
+      }
+      nodeIds.add(node.parentId);
+      if (visitedUp.has(node.parentId)) break;
+      visitedUp.add(node.parentId);
+      currId = node.parentId;
+    }
+
+    // Walk downstream descendants (e.g. clients under a repeater)
+    const queue = [activeFocusId];
+    const visitedDown = new Set<string>([activeFocusId]);
+    while (queue.length > 0) {
+      const id = queue.shift()!;
+      for (const childId of childrenByParent.get(id) ?? []) {
+        edgeIds.add(`${id}->${childId}`);
+        nodeIds.add(childId);
+        if (!visitedDown.has(childId)) {
+          visitedDown.add(childId);
+          queue.push(childId);
+        }
+      }
+    }
+
+    return { highlightedNodeIds: nodeIds, highlightedEdgeIds: edgeIds };
+  }, [activeFocusId, layout.nodes, layout.edges]);
+
+  const deviceNameById = useMemo(
+    () => new Map<string, string>(devices.map((d) => [d.id, d.name])),
+    [devices]
+  );
+
+  const handleToggleSelect = useCallback((id: string) => {
+    setSelectedId((prev) => (prev === id ? null : id));
+  }, []);
 
   const activeCount = devices.filter(d => d.active).length;
   const wifiCount = devices.filter(d => d.active && d.connection === 'wifi').length;
   const ethCount = devices.filter(d => d.active && d.connection === 'ethernet').length;
 
-  // Zoom percentage for display
   const zoomPercent = Math.round(zoom * 100);
 
   return (
@@ -614,6 +795,17 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
                 <Cable size={10} className="text-emerald-400" />
                 {ethCount}
               </span>
+              {layout.stats.repeaterCount > 0 && (
+                <span className="flex items-center gap-1 text-violet-400">
+                  <Radio size={10} />
+                  {layout.stats.repeaterCount} répéteur{layout.stats.repeaterCount > 1 ? 's' : ''}
+                  {layout.stats.repeaterClientCount > 0 && (
+                    <span className="text-gray-500">
+                      ({layout.stats.repeaterClientCount} reliés)
+                    </span>
+                  )}
+                </span>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -651,73 +843,163 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        onPointerLeave={handlePointerUp}
+        onClick={() => {
+          if (!didDragRef.current) {
+            setSelectedId(null);
+          }
+        }}
         onWheel={handleWheel}
       >
         <svg
           ref={svgRef}
-          width={dimensions.width}
-          height={dimensions.height}
-          viewBox={`0 0 ${dimensions.width} ${dimensions.height}`}
-          className="w-full h-full"
+          width={layout.width}
+          height={layout.height}
+          viewBox={`0 0 ${layout.width} ${layout.height}`}
+          overflow="visible"
           style={{
+            width: layout.width,
+            height: layout.height,
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: '0 0',
             transition: isPanning ? 'none' : 'transform 0.1s ease-out',
           }}
         >
-          {/* Background glow around the hub */}
+          {/* Background glow gradients */}
           <defs>
             <radialGradient id="hub-glow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.08" />
               <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
             </radialGradient>
+            <radialGradient id="repeater-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+            </radialGradient>
           </defs>
-          <circle cx={hubX} cy={hubY} r="160" fill="url(#hub-glow)" />
+          <circle cx={layout.hubPos.x} cy={layout.hubPos.y} r="160" fill="url(#hub-glow)" />
+
+          {/* Repeater glows */}
+          {layout.nodes
+            .filter((n) => n.isRepeaterNode)
+            .map((n) => (
+              <circle
+                key={`glow-${n.device.id}`}
+                cx={n.x}
+                cy={n.y}
+                r="95"
+                fill="url(#repeater-glow)"
+                pointerEvents="none"
+              />
+            ))}
+
+          {/* Repeater client group frames */}
+          {layout.repeaterGroups.map((group) => {
+            const groupHighlighted = !activeFocusId || highlightedNodeIds.has(group.repeaterId);
+            return (
+              <g
+                key={`group-${group.repeaterId}`}
+                style={{
+                  opacity: groupHighlighted ? 1 : 0.2,
+                  transition: 'opacity 0.2s ease',
+                }}
+                pointerEvents="none"
+              >
+                <rect
+                  x={group.x}
+                  y={group.y}
+                  width={group.width}
+                  height={group.height}
+                  rx={16}
+                  fill="rgba(139, 92, 246, 0.04)"
+                  stroke="rgba(139, 92, 246, 0.35)"
+                  strokeWidth={1.25}
+                  strokeDasharray="6 4"
+                />
+                <text
+                  x={group.x + 14}
+                  y={group.y + 19}
+                  fill="#c4b5fd"
+                  fontSize={11}
+                  fontWeight={600}
+                >
+                  via {group.repeaterName} ({group.clientCount})
+                </text>
+              </g>
+            );
+          })}
 
           {/* ISP → Freebox flow line */}
           <FlowLine
-            x1={ispX} y1={ispY}
-            x2={hubX} y2={hubY}
+            x1={layout.ispPos.x}
+            y1={layout.ispPos.y}
+            x2={layout.hubPos.x}
+            y2={layout.hubPos.y}
             isWifi={false}
             active={status?.state === 'up'}
             index={9999}
+            dimmed={Boolean(activeFocusId && !highlightedEdgeIds.has('isp->hub'))}
           />
 
-          {/* Freebox → Device flow lines */}
-          {devicePositions.map(({ device, x, y }, i) => (
+          {/* Topology edges (Freebox → Devices/Repeaters and Repeaters → Clients) */}
+          {layout.edges.map((edge, i) => (
             <FlowLine
-              key={device.id}
-              x1={hubX} y1={hubY}
-              x2={x} y2={y}
-              isWifi={device.connection === 'wifi'}
-              active={device.active}
+              key={edge.id}
+              x1={edge.from.x}
+              y1={edge.from.y}
+              x2={edge.to.x}
+              y2={edge.to.y}
+              isWifi={edge.isWifi}
+              active={edge.active}
               index={i}
+              dimmed={Boolean(activeFocusId && !highlightedEdgeIds.has(edge.id))}
             />
           ))}
 
           {/* ISP node */}
-          <IspNode x={ispX} y={ispY} />
+          <IspNode
+            x={layout.ispPos.x}
+            y={layout.ispPos.y}
+            dimmed={Boolean(activeFocusId && !highlightedNodeIds.has('isp'))}
+          />
 
           {/* Freebox hub */}
           <FreeboxHub
-            x={hubX}
-            y={hubY}
+            x={layout.hubPos.x}
+            y={layout.hubPos.y}
             modelName={modelName}
             model={capabilities?.model || 'unknown'}
             connectionStatus={status}
+            dimmed={Boolean(activeFocusId && !highlightedNodeIds.has('hub'))}
           />
 
-          {/* Device nodes */}
-          {devicePositions.map(({ device, x, y }) => (
-            <DeviceNode key={device.id} device={device} x={x} y={y} />
-          ))}
+          {/* Device & Repeater nodes */}
+          {layout.nodes.map((node) => {
+            const isHighlighted = Boolean(activeFocusId && highlightedNodeIds.has(node.device.id));
+            const isDimmed = Boolean(activeFocusId && !isHighlighted);
+            const parentName = node.parentId !== 'hub' ? deviceNameById.get(node.parentId) : undefined;
+            return (
+              <DeviceNode
+                key={node.device.id}
+                node={node}
+                parentName={parentName}
+                isHighlighted={isHighlighted}
+                isDimmed={isDimmed}
+                isSelected={selectedId === node.device.id}
+                didDragRef={didDragRef}
+                onHover={setHoveredId}
+                onSelect={handleToggleSelect}
+              />
+            );
+          })}
         </svg>
 
         {/* Zoom controls (bottom-right, above legend) */}
-        <div className="absolute bottom-4 right-4 flex flex-col items-center gap-1 bg-[#121212]/90 backdrop-blur-sm border border-gray-800 rounded-xl p-1.5 z-20">
+        <div
+          className="absolute bottom-4 right-4 flex flex-col items-center gap-1 bg-[#121212]/90 backdrop-blur-sm border border-gray-800 rounded-xl p-1.5 z-20"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <button
-            onClick={() => zoomAtPoint(clampZoom(zoom + ZOOM_STEP), dimensions.width / 2, dimensions.height / 2)}
+            onClick={() => zoomAtCenter(clampZoom(zoom + ZOOM_STEP))}
             className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-400 hover:text-white"
             title="Zoom +"
           >
@@ -727,7 +1009,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
             {zoomPercent}%
           </span>
           <button
-            onClick={() => zoomAtPoint(clampZoom(zoom - ZOOM_STEP), dimensions.width / 2, dimensions.height / 2)}
+            onClick={() => zoomAtCenter(clampZoom(zoom - ZOOM_STEP))}
             className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-400 hover:text-white"
             title="Zoom −"
           >
@@ -735,7 +1017,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
           </button>
           <div className="w-6 border-t border-gray-700 my-0.5" />
           <button
-            onClick={resetView}
+            onClick={() => fitToView(layout.width, layout.height)}
             className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-400 hover:text-white"
             title="Recentrer"
           >
@@ -744,7 +1026,11 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
         </div>
 
         {/* Legend (bottom-left) */}
-        <div className="absolute bottom-4 left-4 bg-[#121212]/90 backdrop-blur-sm border border-gray-800 rounded-xl px-4 py-3 flex items-center gap-5 text-[10px] z-20">
+        <div
+          className="absolute bottom-4 left-4 bg-[#121212]/90 backdrop-blur-sm border border-gray-800 rounded-xl px-4 py-3 flex items-center gap-5 text-[10px] z-20"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center gap-1.5">
             <span className="w-5 h-0.5 bg-blue-500 rounded-full inline-block" />
             <span className="text-gray-400">WiFi</span>
@@ -756,6 +1042,10 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
           <div className="flex items-center gap-1.5">
             <span className="w-5 h-0.5 bg-gray-600 rounded-full inline-block" />
             <span className="text-gray-400">Hors-ligne</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-full bg-violet-500 inline-block" />
+            <span className="text-gray-400">Répéteur</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-blue-500 inline-block animate-pulse" />
