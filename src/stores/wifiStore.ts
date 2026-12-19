@@ -110,15 +110,19 @@ export const useWifiStore = create<WifiState>((set, get) => ({
         const networks: WifiNetwork[] = [];
         const seenBands = new Set<string>();
 
+        // Some boxes (e.g. iliadbox r1) report `is_main_bss: false` on every
+        // BSS of a radio. Only skip secondary BSSes when that same radio also
+        // exposes an explicit main BSS (`is_main_bss === true`).
+        const enabledBss = (bss || []).filter(b => b.config?.enabled);
+        const phyIdsWithMainBss = new Set(
+          enabledBss
+            .filter(b => b.status?.is_main_bss === true)
+            .map(b => b.phy_id)
+        );
+
         // For Freebox v9+, BSS contains band info directly in status
-        for (const b of bss || []) {
-          if (b.config?.enabled) {
-            // Skip secondary BSSes (e.g. guest networks broadcast on the same
-            // radio as the main one) — they share the SSID with the main BSS
-            // and would otherwise be deduped randomly. `is_main_bss === false`
-            // is the explicit signal; older API responses leave the field
-            // undefined, in which case we keep the BSS.
-            if (b.status?.is_main_bss === false) continue;
+        for (const b of enabledBss) {
+            if (b.status?.is_main_bss === false && phyIdsWithMainBss.has(b.phy_id)) continue;
 
             // Get band from BSS status (Freebox v9+) or try to find matching AP
             let band: '2.4GHz' | '5GHz' | '6GHz' = '2.4GHz';
@@ -201,7 +205,6 @@ export const useWifiStore = create<WifiState>((set, get) => ({
                 load: estimatedLoad
               });
             }
-          }
         }
 
         // Sort by band (6GHz > 5GHz > 2.4GHz)

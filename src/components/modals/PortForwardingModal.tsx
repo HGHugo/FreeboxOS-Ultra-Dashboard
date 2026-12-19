@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { API_ROUTES } from '../../utils/constants';
+import { useTranslation } from '../../i18n';
 import type { Device } from '../../types';
 
 interface PortForwardingModalProps {
@@ -47,6 +48,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
   onClose,
   devices = []
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'rules' | 'dmz'>('rules');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,9 +97,9 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
     } catch (err) {
       const errorCode = (err as { error_code?: string })?.error_code;
       if (errorCode === 'insufficient_rights') {
-        setError('Droits insuffisants. Veuillez réenregistrer l\'application avec les droits "Modification des réglages".');
+        setError(t('modals.nat.insufficientRights'));
       } else {
-        setError('Erreur lors du chargement des règles de pare-feu');
+        setError(t('modals.nat.loadError'));
       }
     } finally {
       setIsLoading(false);
@@ -112,7 +114,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
   // Create new rule
   const handleCreateRule = async () => {
     if (!newRule.lan_ip || !newRule.wan_port_start || !newRule.lan_port) {
-      setError('Veuillez remplir tous les champs obligatoires');
+      setError(t('modals.nat.requiredFields'));
       return;
     }
 
@@ -142,12 +144,12 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
           lan_ip: '',
           comment: ''
         });
-        showSuccess('Règle créée avec succès');
+        showSuccess(t('modals.nat.ruleCreated'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la création');
+        setError(response.error?.message || t('modals.vpn.createError'));
       }
     } catch {
-      setError('Erreur lors de la création de la règle');
+      setError(t('modals.vpn.createError'));
     } finally {
       setIsLoading(false);
     }
@@ -172,12 +174,12 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
       if (response.success && response.result) {
         setRules(rules.map(r => r.id === rule.id ? response.result! : r));
         setEditingRule(null);
-        showSuccess('Règle mise à jour');
+        showSuccess(t('modals.nat.ruleUpdated'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la mise à jour');
+        setError(response.error?.message || t('modals.nat.updateError'));
       }
     } catch {
-      setError('Erreur lors de la mise à jour');
+      setError(t('modals.nat.updateError'));
     } finally {
       setIsLoading(false);
     }
@@ -190,7 +192,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
 
   // Delete rule
   const handleDeleteRule = async (id: number) => {
-    if (!confirm('Supprimer cette règle de redirection ?')) return;
+    if (!confirm(t('modals.nat.confirmDelete'))) return;
 
     setIsLoading(true);
     setError(null);
@@ -199,12 +201,12 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
       const response = await api.delete(`${API_ROUTES.SETTINGS_NAT}/redirections/${id}`);
       if (response.success) {
         setRules(rules.filter(r => r.id !== id));
-        showSuccess('Règle supprimée');
+        showSuccess(t('modals.nat.ruleDeleted'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la suppression');
+        setError(response.error?.message || t('modals.vpn.deleteError'));
       }
     } catch {
-      setError('Erreur lors de la suppression');
+      setError(t('modals.vpn.deleteError'));
     } finally {
       setIsLoading(false);
     }
@@ -220,12 +222,12 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
     try {
       const response = await api.put<DmzConfig>(`${API_ROUTES.SETTINGS_NAT}/dmz`, dmzConfig);
       if (response.success) {
-        showSuccess('Configuration DMZ mise à jour');
+        showSuccess(t('modals.nat.dmzUpdated'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la mise à jour');
+        setError(response.error?.message || t('modals.nat.updateError'));
       }
     } catch {
-      setError('Erreur lors de la mise à jour');
+      setError(t('modals.nat.updateError'));
     } finally {
       setIsLoading(false);
     }
@@ -253,8 +255,8 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
               <Shield size={20} className="text-orange-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Pare-feu</h2>
-              <p className="text-xs text-gray-500">Redirection de ports et DMZ</p>
+              <h2 className="text-lg font-semibold text-white">{t('modals.nat.title')}</h2>
+              <p className="text-xs text-gray-500">{t('modals.nat.subtitle')}</p>
             </div>
           </div>
           <button
@@ -276,7 +278,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
             }`}
           >
             <Server size={16} />
-            Redirections
+            {t('modals.nat.tabRules')}
           </button>
           <button
             onClick={() => setActiveTab('dmz')}
@@ -326,19 +328,19 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                   className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
                 >
                   <Plus size={16} />
-                  Nouvelle redirection
+                  {t('modals.nat.newRule')}
                 </button>
               )}
 
               {/* New rule form */}
               {isCreating && (
                 <div className="p-4 bg-[#1a1a1a] rounded-xl border border-gray-700 space-y-4">
-                  <h3 className="text-sm font-medium text-white">Nouvelle redirection de port</h3>
+                  <h3 className="text-sm font-medium text-white">{t('modals.nat.newRuleTitle')}</h3>
 
                   <div className="grid grid-cols-2 gap-4">
                     {/* Protocol */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Protocole</label>
+                      <label className="block text-xs text-gray-500 mb-1">{t('modals.nat.protocol')}</label>
                       <select
                         value={newRule.ip_proto}
                         onChange={(e) => setNewRule({ ...newRule, ip_proto: e.target.value as 'tcp' | 'udp' | 'tcp_udp' })}
@@ -352,7 +354,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
 
                     {/* WAN Port */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Port externe (WAN)</label>
+                      <label className="block text-xs text-gray-500 mb-1">{t('modals.nat.wanPort')}</label>
                       <input
                         type="number"
                         value={newRule.wan_port_start || ''}
@@ -366,13 +368,13 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
 
                     {/* LAN IP */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">IP destination (LAN)</label>
+                      <label className="block text-xs text-gray-500 mb-1">{t('modals.nat.lanIp')}</label>
                       <select
                         value={newRule.lan_ip}
                         onChange={(e) => setNewRule({ ...newRule, lan_ip: e.target.value })}
                         className="w-full px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
                       >
-                        <option value="">Sélectionner un appareil...</option>
+                        <option value="">{t('modals.nat.selectDevice')}</option>
                         {devices.filter(d => d.ip).map((device) => (
                           <option key={device.id} value={device.ip!}>
                             {device.name} ({device.ip})
@@ -383,7 +385,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
 
                     {/* LAN Port */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Port destination (LAN)</label>
+                      <label className="block text-xs text-gray-500 mb-1">{t('modals.nat.lanPort')}</label>
                       <input
                         type="number"
                         value={newRule.lan_port || ''}
@@ -398,7 +400,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
 
                   {/* Comment */}
                   <div>
-                    <label className="block text-xs text-gray-500 mb-1">Commentaire (optionnel)</label>
+                    <label className="block text-xs text-gray-500 mb-1">{t('modals.nat.commentOpt')}</label>
                     <input
                       type="text"
                       value={newRule.comment || ''}
@@ -416,7 +418,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                       onChange={(e) => setNewRule({ ...newRule, enabled: e.target.checked })}
                       className="w-4 h-4 rounded border-gray-600 bg-gray-700 text-blue-500 focus:ring-blue-500"
                     />
-                    <span className="text-sm text-white">Activer immédiatement</span>
+                    <span className="text-sm text-white">{t('modals.nat.enableNow')}</span>
                   </label>
 
                   {/* Actions */}
@@ -427,7 +429,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                       className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors disabled:opacity-50"
                     >
                       <Save size={16} />
-                      Créer
+                      {t('common.create')}
                     </button>
                     <button
                       onClick={() => {
@@ -443,7 +445,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                       }}
                       className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                     >
-                      Annuler
+                      {t('common.cancel')}
                     </button>
                   </div>
                 </div>
@@ -454,8 +456,8 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                 {rules.length === 0 && !isCreating && (
                   <div className="py-8 text-center text-gray-500">
                     <Server size={32} className="mx-auto mb-2 opacity-50" />
-                    <p>Aucune redirection de port configurée</p>
-                    <p className="text-xs mt-1">Les redirections permettent d'exposer des services internes sur Internet</p>
+                    <p>{t('modals.nat.noRules')}</p>
+                    <p className="text-xs mt-1">{t('modals.nat.noRulesHint')}</p>
                   </div>
                 )}
 
@@ -512,13 +514,13 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                             className="flex items-center gap-2 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm"
                           >
                             <Save size={14} />
-                            Enregistrer
+                            {t('common.save')}
                           </button>
                           <button
                             onClick={() => setEditingRule(null)}
                             className="px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm"
                           >
-                            Annuler
+                            {t('common.cancel')}
                           </button>
                         </div>
                       </div>
@@ -534,7 +536,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                                   ? 'text-emerald-400 hover:bg-emerald-900/30'
                                   : 'text-gray-600 hover:bg-gray-700'
                               }`}
-                              title={rule.enabled ? 'Désactiver' : 'Activer'}
+                              title={rule.enabled ? t('common.disabled') : t('common.enabled')}
                             >
                               <Power size={16} />
                             </button>
@@ -553,14 +555,14 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                           <button
                             onClick={() => setEditingRule(rule)}
                             className="p-2 hover:bg-gray-700 rounded-lg transition-colors"
-                            title="Modifier"
+                            title={t('common.edit')}
                           >
                             <Edit2 size={14} className="text-gray-400" />
                           </button>
                           <button
                             onClick={() => handleDeleteRule(rule.id)}
                             className="p-2 hover:bg-red-900/50 rounded-lg transition-colors"
-                            title="Supprimer"
+                            title={t('common.delete')}
                           >
                             <Trash2 size={14} className="text-red-400" />
                           </button>
@@ -582,17 +584,16 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                     <Globe size={20} className="text-orange-400" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-medium text-white">Zone démilitarisée (DMZ)</h3>
+                    <h3 className="text-sm font-medium text-white">{t('modals.nat.dmzTitle')}</h3>
                     <p className="text-xs text-gray-500 mt-1">
-                      Expose un appareil directement sur Internet. Utilisez avec précaution !
+                      {t('modals.nat.dmzSubtitle')}
                     </p>
                   </div>
                 </div>
 
                 <div className="p-3 bg-orange-900/20 border border-orange-700/50 rounded-lg mb-4">
                   <p className="text-xs text-orange-400">
-                    <strong>Attention :</strong> L'appareil en DMZ est exposé sans protection du pare-feu.
-                    Utilisez uniquement si vous savez ce que vous faites.
+                    <strong>{t('modals.nat.dmzWarningLabel')}</strong> {t('modals.nat.dmzWarning')}
                   </p>
                 </div>
 
@@ -600,7 +601,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                   <div className="space-y-4">
                     {/* Enable toggle */}
                     <label className="flex items-center justify-between py-3 border-b border-gray-800">
-                      <span className="text-sm text-white">Activer la DMZ</span>
+                      <span className="text-sm text-white">{t('modals.nat.enableDmz')}</span>
                       <button
                         onClick={() => setDmzConfig({ ...dmzConfig, enabled: !dmzConfig.enabled })}
                         className={`relative w-11 h-6 rounded-full transition-colors ${
@@ -617,7 +618,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
 
                     {/* IP selection */}
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">Appareil en DMZ</label>
+                      <label className="block text-xs text-gray-500 mb-1">{t('modals.nat.dmzDevice')}</label>
                       <select
                         value={dmzConfig.ip}
                         onChange={(e) => setDmzConfig({ ...dmzConfig, ip: e.target.value })}
@@ -626,7 +627,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                           !dmzConfig.enabled ? 'opacity-50' : ''
                         }`}
                       >
-                        <option value="">Aucun appareil</option>
+                        <option value="">{t('modals.nat.noDevice')}</option>
                         {devices.filter(d => d.ip).map((device) => (
                           <option key={device.id} value={device.ip!}>
                             {device.name} ({device.ip})
@@ -641,7 +642,7 @@ export const PortForwardingModal: React.FC<PortForwardingModalProps> = ({
                       className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors disabled:opacity-50"
                     >
                       <Save size={16} />
-                      Enregistrer
+                      {t('common.save')}
                     </button>
                   </div>
                 )}

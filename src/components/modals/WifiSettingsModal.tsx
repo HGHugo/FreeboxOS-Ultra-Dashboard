@@ -6,6 +6,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useSystemStore } from '../../stores';
 import { getPermissionErrorMessage, getFreeboxSettingsUrl } from '../../utils/permissions';
 import { useWifiStore } from '../../stores/wifiStore';
+import { useTranslation } from '../../i18n';
 
 interface WifiSettingsModalProps {
   isOpen: boolean;
@@ -93,6 +94,8 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
   onClose,
   initialTab = 'filter'
 }) => {
+  const { t } = useTranslation();
+  const daysShort = [0, 1, 2, 3, 4, 5, 6].map((i) => t(`daysShort.${i}`));
   // Get permissions from auth store
   const { permissions, freeboxUrl } = useAuthStore();
   const hasSettingsPermission = permissions.settings === true;
@@ -216,7 +219,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
     setLoading(true);
     const success = await setTempDisable(tempDisableDuration * 60);
     if (success) {
-      setSuccessMessage('WiFi désactivé temporairement');
+      setSuccessMessage(t('modals.wifi.tempDisabledMsg'));
       setTimeout(() => setSuccessMessage(null), 3000);
     }
     setLoading(false);
@@ -227,7 +230,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
     setLoading(true);
     const success = await cancelTempDisable();
     if (success) {
-      setSuccessMessage('Désactivation annulée');
+      setSuccessMessage(t('modals.wifi.tempCancelMsg'));
       setTimeout(() => setSuccessMessage(null), 3000);
     }
     setLoading(false);
@@ -241,7 +244,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
       key: guestKey
     });
     if (success) {
-      setSuccessMessage('Configuration invité enregistrée');
+      setSuccessMessage(t('modals.wifi.guestSaved'));
       setTimeout(() => setSuccessMessage(null), 3000);
     }
     setSavingGuest(false);
@@ -252,7 +255,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
     setSavingMlo(true);
     const success = await updateMloConfig({ enabled });
     if (success) {
-      setSuccessMessage(`MLO ${enabled ? 'activé' : 'désactivé'}`);
+      setSuccessMessage(t('modals.wifi.mloState', { state: enabled ? t('common.enabled') : t('common.disabled') }));
       setTimeout(() => setSuccessMessage(null), 3000);
     }
     setSavingMlo(false);
@@ -311,13 +314,13 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
       });
       if (response.success && response.result) {
         setPlanning(response.result);
-        setSuccessMessage('Planification ' + (enabled ? 'activée' : 'désactivée'));
+        setSuccessMessage(t('modals.wifi.planningState', { state: enabled ? t('common.enabled') : t('common.disabled') }));
         setTimeout(() => setSuccessMessage(null), 3000);
       } else {
-        setError(response.error?.message || 'Erreur lors de la mise à jour');
+        setError(response.error?.message || t('modals.nat.updateError'));
       }
     } catch {
-      setError('Erreur lors de la mise à jour');
+      setError(t('modals.nat.updateError'));
     }
     setSavingPlanning(false);
   };
@@ -366,13 +369,13 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
       if (response.success && response.result) {
         setPlanning(response.result);
         setPlanningModified(false);
-        setSuccessMessage('Planification enregistrée');
+        setSuccessMessage(t('modals.wifi.planningSaved'));
         setTimeout(() => setSuccessMessage(null), 3000);
       } else {
-        setError(response.error?.message || 'Erreur lors de la sauvegarde');
+        setError(response.error?.message || t('modals.wifi.saveError'));
       }
     } catch {
-      setError('Erreur lors de la sauvegarde');
+      setError(t('modals.wifi.saveError'));
     }
     setSavingPlanning(false);
   };
@@ -390,8 +393,8 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-800 bg-[#1a1a1a]">
           <div>
-            <h2 className="text-xl font-bold text-white">Paramètres WiFi</h2>
-            <p className="text-sm text-gray-500 mt-1">Configuration avancée du réseau sans fil</p>
+            <h2 className="text-xl font-bold text-white">{t('modals.wifi.title')}</h2>
+            <p className="text-sm text-gray-500 mt-1">{t('modals.wifi.subtitle')}</p>
           </div>
           <button
             onClick={onClose}
@@ -412,7 +415,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
             }`}
           >
             <Timer size={16} />
-            Pause
+            {t('modals.wifi.tabPause')}
           </button>
           <button
             onClick={() => setActiveTab('guest')}
@@ -423,7 +426,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
             }`}
           >
             <Users size={16} />
-            Invité
+            {t('modals.wifi.tabGuest')}
           </button>
           {/* MLO tab - only visible on Freebox Ultra (WiFi 7) */}
           {isUltraModel && (
@@ -448,7 +451,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
             }`}
           >
             <Shield size={16} />
-            Filtrage
+            {t('modals.wifi.tabFilter')}
           </button>
           <button
             onClick={() => setActiveTab('planning')}
@@ -459,7 +462,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
             }`}
           >
             <Clock size={16} />
-            Planning
+            {t('modals.wifi.tabPlanning')}
           </button>
           <button
             onClick={() => setActiveTab('wps')}
@@ -489,7 +492,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 mt-2 text-amber-300 hover:text-amber-200 text-sm underline"
                   >
-                    Ouvrir les paramètres Freebox
+                    {t('common.openSettings')}
                     <ExternalLink size={12} />
                   </a>
                 </div>
@@ -524,7 +527,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                     {countdown !== null ? (
                       <>
                         <h3 className="text-lg font-medium text-red-400 mb-2">
-                          WiFi désactivé temporairement
+                          {t('modals.wifi.tempDisabledMsg')}
                         </h3>
                         <div className="text-4xl font-bold text-white mb-4 font-mono">
                           {formatCountdown(countdown)}
@@ -533,33 +536,33 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                           onClick={handleCancelTempDisable}
                           className="px-6 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-medium transition-colors"
                         >
-                          Réactiver maintenant
+                          {t('modals.wifi.enableNow')}
                         </button>
                       </>
                     ) : (
                       <>
                         <h3 className="text-lg font-medium text-white mb-2">
-                          Désactivation temporaire
+                          {t('modals.wifi.tempDisableTitle')}
                         </h3>
                         <p className="text-sm text-gray-500 mb-6">
-                          Désactive le WiFi pendant une durée définie, puis le réactive automatiquement
+                          {t('modals.wifi.tempDisableDesc')}
                         </p>
 
                         {/* Duration selector */}
                         <div className="flex items-center justify-center gap-4 mb-6">
-                          <label className="text-sm text-gray-400">Durée :</label>
+                          <label className="text-sm text-gray-400">{t('modals.wifi.durationLabel')}</label>
                           <select
                             value={tempDisableDuration}
                             onChange={(e) => setTempDisableDuration(parseInt(e.target.value))}
                             className="px-4 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white focus:outline-none focus:border-red-500"
                           >
-                            <option value={5}>5 minutes</option>
-                            <option value={15}>15 minutes</option>
-                            <option value={30}>30 minutes</option>
-                            <option value={60}>1 heure</option>
-                            <option value={120}>2 heures</option>
-                            <option value={240}>4 heures</option>
-                            <option value={480}>8 heures</option>
+                            <option value={5}>{t('modals.wifi.min5')}</option>
+                            <option value={15}>{t('modals.wifi.min15')}</option>
+                            <option value={30}>{t('modals.wifi.min30')}</option>
+                            <option value={60}>{t('modals.wifi.h1')}</option>
+                            <option value={120}>{t('modals.wifi.h2')}</option>
+                            <option value={240}>{t('modals.wifi.h4')}</option>
+                            <option value={480}>{t('modals.wifi.h8')}</option>
                           </select>
                         </div>
 
@@ -567,7 +570,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                           onClick={handleTempDisable}
                           className="px-6 py-3 bg-red-600 hover:bg-red-500 text-white rounded-lg font-medium transition-colors"
                         >
-                          Désactiver le WiFi
+                          {t('modals.wifi.disableWifi')}
                         </button>
                       </>
                     )}
@@ -584,8 +587,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Info */}
                   <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg">
                     <p className="text-xs text-blue-400">
-                      <strong>Astuce :</strong> Cette fonction est utile pour couper temporairement
-                      le WiFi (ex: pendant la nuit, pour des enfants) sans avoir à le réactiver manuellement.
+                      <strong>{t('modals.wifi.tipLabel')}</strong> {t('modals.wifi.tempTip')}
                     </p>
                   </div>
                 </div>
@@ -597,9 +599,9 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Header with toggle */}
                   <div className="flex items-center justify-between p-4 bg-[#1a1a1a] rounded-xl border border-gray-800">
                     <div>
-                      <h3 className="text-white font-medium">Réseau Invité</h3>
+                      <h3 className="text-white font-medium">{t('modals.wifi.guestTitle')}</h3>
                       <p className="text-xs text-gray-500 mt-1">
-                        Réseau WiFi séparé pour vos invités
+                        {t('modals.wifi.guestDesc')}
                       </p>
                     </div>
                     <div className={`px-3 py-1 rounded-full text-xs font-medium ${
@@ -607,7 +609,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                         ? 'bg-emerald-500/20 text-emerald-400'
                         : 'bg-gray-700 text-gray-400'
                     }`}>
-                      {guestConfig?.enabled ? 'Activé' : 'Désactivé'}
+                      {guestConfig?.enabled ? t('common.enabled') : t('common.disabled')}
                     </div>
                   </div>
 
@@ -622,26 +624,26 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Config form */}
                   <div className="p-4 bg-[#1a1a1a] rounded-xl border border-gray-800 space-y-4">
                     <div>
-                      <label className="text-xs text-gray-500 mb-1 block">Nom du réseau (SSID)</label>
+                      <label className="text-xs text-gray-500 mb-1 block">{t('modals.wifi.ssidLabel')}</label>
                       <input
                         type="text"
-                        placeholder="Ex: Freebox_Invités"
+                        placeholder={t('modals.wifi.ssidPlaceholder')}
                         value={guestSsid}
                         onChange={(e) => setGuestSsid(e.target.value)}
                         className="w-full px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm placeholder-gray-600 focus:outline-none focus:border-purple-500"
                       />
                     </div>
                     <div>
-                      <label className="text-xs text-gray-500 mb-1 block">Mot de passe</label>
+                      <label className="text-xs text-gray-500 mb-1 block">{t('widgets.wifi.passwordLabel')}</label>
                       <input
                         type="text"
-                        placeholder="Minimum 8 caractères"
+                        placeholder={t('modals.wifi.passwordPlaceholder')}
                         value={guestKey}
                         onChange={(e) => setGuestKey(e.target.value)}
                         className="w-full px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm font-mono placeholder-gray-600 focus:outline-none focus:border-purple-500"
                       />
                       {guestKey.length > 0 && guestKey.length < 8 && (
-                        <p className="text-xs text-orange-400 mt-1">Le mot de passe doit contenir au moins 8 caractères</p>
+                        <p className="text-xs text-orange-400 mt-1">{t('widgets.wifi.passwordMinLength')}</p>
                       )}
                     </div>
                     <button
@@ -654,15 +656,14 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       ) : (
                         <Save size={18} />
                       )}
-                      Enregistrer
+                      {t('common.save')}
                     </button>
                   </div>
 
                   {/* Info */}
                   <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg">
                     <p className="text-xs text-blue-400">
-                      <strong>Note :</strong> Le réseau invité est isolé de votre réseau principal.
-                      Les appareils connectés au réseau invité ne peuvent pas accéder à vos appareils personnels.
+                      <strong>{t('modals.reboot.noteLabel')}</strong> {t('modals.wifi.guestNote')}
                     </p>
                   </div>
                 </div>
@@ -683,8 +684,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       Multi-Link Operation (MLO)
                     </h3>
                     <p className="text-sm text-gray-500 mb-6">
-                      Technologie WiFi 7 permettant aux appareils compatibles d'utiliser
-                      plusieurs bandes simultanément pour des performances optimales.
+                      {t('modals.wifi.mloDesc')}
                     </p>
 
                     {/* Success message */}
@@ -708,9 +708,9 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       {savingMlo ? (
                         <Loader2 size={18} className="animate-spin mx-auto" />
                       ) : mloConfig?.enabled ? (
-                        'Désactiver MLO'
+                        t('modals.wifi.mloDisable')
                       ) : (
-                        'Activer MLO'
+                        t('modals.wifi.mloEnable')
                       )}
                     </button>
                   </div>
@@ -718,16 +718,13 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Info */}
                   <div className="p-4 bg-cyan-900/20 border border-cyan-700/50 rounded-lg">
                     <p className="text-xs text-cyan-400">
-                      <strong>WiFi 7 uniquement :</strong> MLO (Multi-Link Operation) permet aux appareils
-                      WiFi 7 compatibles d'agréger plusieurs liens radio (2.4GHz + 5GHz + 6GHz) pour
-                      une bande passante accrue et une latence réduite.
+                      <strong>{t('modals.wifi.mloWifi7Title')}</strong> {t('modals.wifi.mloWifi7Desc')}
                     </p>
                   </div>
 
                   <div className="p-4 bg-yellow-900/20 border border-yellow-700/50 rounded-lg">
                     <p className="text-xs text-yellow-400">
-                      <strong>Compatibilité :</strong> Seuls les appareils WiFi 7 (802.11be) peuvent
-                      bénéficier du MLO. Les appareils plus anciens continueront à fonctionner normalement.
+                      <strong>{t('modals.wifi.mloCompatTitle')}</strong> {t('modals.wifi.mloCompatDesc')}
                     </p>
                   </div>
                 </div>
@@ -739,9 +736,9 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Header with toggle */}
                   <div className="flex items-center justify-between p-4 bg-[#1a1a1a] rounded-xl border border-gray-800">
                     <div>
-                      <h3 className="text-white font-medium">Filtrage MAC</h3>
+                      <h3 className="text-white font-medium">{t('modals.wifi.macFilterTitle')}</h3>
                       <p className="text-xs text-gray-500 mt-1">
-                        Autoriser ou bloquer des appareils spécifiques
+                        {t('modals.wifi.macFilterDesc')}
                       </p>
                     </div>
                     <div className={`px-3 py-1 rounded-full text-xs font-medium ${
@@ -749,7 +746,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                         ? 'bg-emerald-500/20 text-emerald-400'
                         : 'bg-gray-700 text-gray-400'
                     }`}>
-                      {macFilterEnabled ? 'Activé' : 'Désactivé'}
+                      {macFilterEnabled ? t('common.enabled') : t('common.disabled')}
                     </div>
                   </div>
 
@@ -763,7 +760,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                           : 'bg-[#1a1a1a] text-gray-400 border border-gray-800 hover:text-white'
                       }`}
                     >
-                      Liste blanche (autoriser)
+                      {t('modals.wifi.whitelist')}
                     </button>
                     <button
                       onClick={() => setMacFilterMode('blacklist')}
@@ -773,17 +770,17 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                           : 'bg-[#1a1a1a] text-gray-400 border border-gray-800 hover:text-white'
                       }`}
                     >
-                      Liste noire (bloquer)
+                      {t('modals.wifi.blacklist')}
                     </button>
                   </div>
 
                   {/* Add new rule form */}
                   <div className="p-4 bg-[#1a1a1a] rounded-xl border border-gray-800 space-y-3">
-                    <h4 className="text-sm font-medium text-white">Ajouter une règle</h4>
+                    <h4 className="text-sm font-medium text-white">{t('modals.wifi.addRule')}</h4>
                     <div className="flex gap-2">
                       <input
                         type="text"
-                        placeholder="Adresse MAC (ex: AA:BB:CC:DD:EE:FF)"
+                        placeholder={t('modals.wifi.macPlaceholder')}
                         value={newMacAddress}
                         onChange={(e) => setNewMacAddress(e.target.value.toUpperCase())}
                         className="flex-1 px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm font-mono placeholder-gray-600 focus:outline-none focus:border-blue-500"
@@ -792,7 +789,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                     <div className="flex gap-2">
                       <input
                         type="text"
-                        placeholder="Commentaire (optionnel)"
+                        placeholder={t('modals.nat.commentOpt')}
                         value={newMacComment}
                         onChange={(e) => setNewMacComment(e.target.value)}
                         className="flex-1 px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm placeholder-gray-600 focus:outline-none focus:border-blue-500"
@@ -803,17 +800,17 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                             setMacFilterRules(prev => [...prev, { mac: newMacAddress, comment: newMacComment || undefined, type: macFilterMode }]);
                             setNewMacAddress('');
                             setNewMacComment('');
-                            setSuccessMessage('Règle ajoutée (non sauvegardée)');
+                            setSuccessMessage(t('modals.wifi.ruleAddedUnsaved'));
                             setTimeout(() => setSuccessMessage(null), 2000);
                           } else {
-                            setError('Format MAC invalide. Utilisez AA:BB:CC:DD:EE:FF');
+                            setError(t('modals.wifi.invalidMac'));
                           }
                         }}
                         disabled={!newMacAddress || savingMacFilter}
                         className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-gray-700 disabled:text-gray-500 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
                       >
                         <Plus size={16} />
-                        Ajouter
+                        {t('common.add')}
                       </button>
                     </div>
                   </div>
@@ -829,7 +826,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Rules list */}
                   {macFilterRules.length > 0 ? (
                     <div className="space-y-2">
-                      <h4 className="text-sm text-gray-400">Règles ({macFilterRules.length})</h4>
+                      <h4 className="text-sm text-gray-400">{t('modals.wifi.rulesCount', { count: macFilterRules.length })}</h4>
                       {macFilterRules.map((rule, i) => (
                         <div key={i} className="flex items-center justify-between p-3 bg-[#1a1a1a] rounded-lg border border-gray-800 group">
                           <div className="flex items-center gap-3">
@@ -846,11 +843,11 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                           <button
                             onClick={() => {
                               setMacFilterRules(prev => prev.filter((_, idx) => idx !== i));
-                              setSuccessMessage('Règle supprimée (non sauvegardée)');
+                              setSuccessMessage(t('modals.wifi.ruleDeletedUnsaved'));
                               setTimeout(() => setSuccessMessage(null), 2000);
                             }}
                             className="p-1.5 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded transition-colors opacity-0 group-hover:opacity-100"
-                            title="Supprimer"
+                            title={t('common.delete')}
                           >
                             <Trash2 size={16} />
                           </button>
@@ -860,16 +857,14 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   ) : (
                     <div className="text-center py-6 text-gray-500">
                       <Shield size={32} className="mx-auto mb-2 opacity-50" />
-                      <p className="text-sm">Aucune règle de filtrage configurée</p>
+                      <p className="text-sm">{t('modals.wifi.noRules')}</p>
                     </div>
                   )}
 
                   {/* Info */}
                   <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg">
                     <p className="text-xs text-blue-400">
-                      <strong>Note :</strong> Le filtrage MAC permet de contrôler quels appareils
-                      peuvent se connecter au WiFi. En mode liste blanche, seuls les appareils
-                      listés peuvent se connecter. En mode liste noire, les appareils listés sont bloqués.
+                      <strong>{t('modals.reboot.noteLabel')}</strong> {t('modals.wifi.macFilterNote')}
                     </p>
                   </div>
                 </div>
@@ -881,9 +876,9 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                   {/* Header with toggle */}
                   <div className="flex items-center justify-between p-4 bg-[#1a1a1a] rounded-xl border border-gray-800">
                     <div>
-                      <h3 className="text-white font-medium">Planification WiFi</h3>
+                      <h3 className="text-white font-medium">{t('modals.wifi.planningTitle')}</h3>
                       <p className="text-xs text-gray-500 mt-1">
-                        Programmer l'activation/désactivation du WiFi
+                        {t('modals.wifi.planningDesc')}
                       </p>
                     </div>
                     <button
@@ -913,13 +908,13 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       onClick={() => setAllGrid(true)}
                       className="flex-1 px-3 py-2 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 rounded-lg text-sm transition-colors"
                     >
-                      Tout activer
+                      {t('modals.wifi.enableAll')}
                     </button>
                     <button
                       onClick={() => setAllGrid(false)}
                       className="flex-1 px-3 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-sm transition-colors"
                     >
-                      Tout désactiver
+                      {t('modals.wifi.disableAll')}
                     </button>
                   </div>
 
@@ -934,7 +929,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                             key={hour}
                             onClick={() => toggleColumn(hour)}
                             className="flex-1 text-center text-[10px] text-gray-500 hover:text-white transition-colors py-1"
-                            title={`Basculer ${hour}h`}
+                            title={t('modals.wifi.toggleHour', { hour })}
                           >
                             {hour}
                           </button>
@@ -942,12 +937,12 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       </div>
 
                       {/* Grid rows */}
-                      {DAYS_FR.map((day, dayIndex) => (
-                        <div key={day} className="flex items-center mb-0.5">
+                      {daysShort.map((day, dayIndex) => (
+                        <div key={dayIndex} className="flex items-center mb-0.5">
                           <button
                             onClick={() => toggleRow(dayIndex)}
                             className="w-12 flex-shrink-0 text-xs text-gray-400 hover:text-white transition-colors text-left pr-2"
-                            title={`Basculer ${day}`}
+                            title={t('modals.wifi.toggleDay', { day })}
                           >
                             {day}
                           </button>
@@ -961,7 +956,7 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                                     ? 'bg-emerald-500 hover:bg-emerald-400'
                                     : 'bg-gray-700 hover:bg-gray-600'
                                 }`}
-                                title={`${day} ${hour}h-${hour + 1}h: ${planningGrid[dayIndex]?.[hour] ? 'WiFi actif' : 'WiFi inactif'}`}
+                                title={`${day} ${hour}h-${hour + 1}h: ${planningGrid[dayIndex]?.[hour] ? t('modals.wifi.wifiActive') : t('modals.wifi.wifiInactive')}`}
                               />
                             ))}
                           </div>
@@ -972,11 +967,11 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       <div className="flex items-center justify-end gap-4 mt-3 pt-3 border-t border-gray-800">
                         <div className="flex items-center gap-2 text-xs text-gray-500">
                           <div className="w-3 h-3 rounded-sm bg-emerald-500" />
-                          <span>WiFi actif</span>
+                          <span>{t('modals.wifi.wifiActive')}</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-gray-500">
                           <div className="w-3 h-3 rounded-sm bg-gray-700" />
-                          <span>WiFi inactif</span>
+                          <span>{t('modals.wifi.wifiInactive')}</span>
                         </div>
                       </div>
                     </div>
@@ -994,15 +989,14 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                       ) : (
                         <Save size={18} />
                       )}
-                      Enregistrer les modifications
+                      {t('modals.wifi.saveChanges')}
                     </button>
                   )}
 
                   {/* Info */}
                   <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg">
                     <p className="text-xs text-blue-400">
-                      <strong>Astuce :</strong> Cliquez sur un créneau pour basculer son état.
-                      Cliquez sur un jour ou une heure pour basculer toute la ligne/colonne.
+                      <strong>{t('modals.wifi.tipLabel')}</strong> {t('modals.wifi.planningTip')}
                     </p>
                   </div>
                 </div>
@@ -1021,25 +1015,24 @@ export const WifiSettingsModal: React.FC<WifiSettingsModalProps> = ({
                     </h3>
 
                     <p className="text-sm text-gray-500 mb-6">
-                      Connectez rapidement un appareil sans mot de passe
+                      {t('modals.wifi.wpsSubtitle')}
                     </p>
 
                     <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg text-left mb-4">
                       <p className="text-sm text-blue-400 mb-3">
-                        <strong>Comment activer le WPS :</strong>
+                        <strong>{t('modals.wifi.wpsHowTo')}</strong>
                       </p>
                       <ol className="text-xs text-blue-300 space-y-2 list-decimal list-inside">
-                        <li>Sur l'écran LCD de votre Freebox Ultra, naviguez vers <strong>Paramètres &gt; WiFi &gt; WPS</strong></li>
-                        <li>Ou utilisez l'application <strong>Freebox Connect</strong> sur votre téléphone</li>
-                        <li>Ou accédez à <strong>mafreebox.freebox.fr</strong> &gt; Paramètres &gt; WiFi &gt; WPS</li>
+                        <li>{t('modals.wifi.wpsStep1')}</li>
+                        <li>{t('modals.wifi.wpsStep2')}</li>
+                        <li>{t('modals.wifi.wpsStep3')}</li>
                       </ol>
                     </div>
                   </div>
 
                   <div className="p-4 bg-yellow-900/20 border border-yellow-700/50 rounded-lg">
                     <p className="text-xs text-yellow-400">
-                      <strong>Note :</strong> L'API WPS n'est pas disponible via l'API Freebox OS.
-                      Le WPS doit être activé directement depuis l'interface de la Freebox.
+                      <strong>{t('modals.reboot.noteLabel')}</strong> {t('modals.wifi.wpsNote')}
                     </p>
                   </div>
                 </div>

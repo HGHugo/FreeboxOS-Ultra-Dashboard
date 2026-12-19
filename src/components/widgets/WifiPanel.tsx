@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { QrCode, X, Copy, Check, Wifi, Eye, EyeOff } from 'lucide-react';
 import { Toggle } from '../ui/Toggle';
+import { useTranslation } from '../../i18n';
 import type { WifiNetwork } from '../../types';
 
 interface WifiPanelProps {
@@ -21,6 +22,7 @@ const QrCodeModal: React.FC<{
   network: WifiNetwork;
   onClose: () => void;
 }> = ({ network, onClose }) => {
+  const { t } = useTranslation();
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -52,7 +54,7 @@ const QrCodeModal: React.FC<{
         <div className="flex items-center justify-between p-4 border-b border-gray-800 bg-[#1a1a1a]">
           <div className="flex items-center gap-2">
             <Wifi size={20} className="text-blue-400" />
-            <span className="font-medium text-white">Connexion WiFi</span>
+            <span className="font-medium text-white">{t('widgets.wifi.qrTitle')}</span>
           </div>
           <button
             onClick={onClose}
@@ -66,24 +68,24 @@ const QrCodeModal: React.FC<{
           {/* Network info */}
           <div className="text-center mb-4">
             <h3 className="text-lg font-semibold text-white">{network.ssid}</h3>
-            <p className="text-sm text-gray-500">{network.band} - Canal {network.channel}</p>
+            <p className="text-sm text-gray-500">{network.band} - {t('widgets.wifi.channel', { channel: network.channel })}</p>
           </div>
 
           {/* Password input */}
           <div className="w-full mb-4">
-            <label className="text-xs text-gray-500 mb-1 block">Mot de passe WiFi</label>
+            <label className="text-xs text-gray-500 mb-1 block">{t('widgets.wifi.passwordLabel')}</label>
             <div className="flex items-center gap-2 bg-[#1a1a1a] rounded-lg p-3 border border-gray-800">
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Entrez le mot de passe"
+                placeholder={t('widgets.wifi.passwordPlaceholder')}
                 className="flex-1 bg-transparent text-sm text-white font-mono focus:outline-none placeholder:text-gray-600"
               />
               <button
                 onClick={() => setShowPassword(!showPassword)}
                 className="p-1.5 hover:bg-gray-700 rounded transition-colors"
-                title={showPassword ? 'Masquer' : 'Afficher'}
+                title={showPassword ? t('widgets.wifi.hide') : t('widgets.wifi.show')}
               >
                 {showPassword ? (
                   <EyeOff size={16} className="text-gray-400" />
@@ -95,7 +97,7 @@ const QrCodeModal: React.FC<{
                 <button
                   onClick={handleCopyPassword}
                   className="p-1.5 hover:bg-gray-700 rounded transition-colors"
-                  title="Copier"
+                  title={t('widgets.wifi.copy')}
                 >
                   {copied ? (
                     <Check size={16} className="text-emerald-400" />
@@ -106,7 +108,7 @@ const QrCodeModal: React.FC<{
               )}
             </div>
             {password.length > 0 && password.length < 8 && (
-              <p className="text-xs text-orange-400 mt-1">Le mot de passe doit contenir au moins 8 caractères</p>
+              <p className="text-xs text-orange-400 mt-1">{t('widgets.wifi.passwordMinLength')}</p>
             )}
           </div>
 
@@ -123,7 +125,7 @@ const QrCodeModal: React.FC<{
               <div className="w-[200px] h-[200px] flex items-center justify-center bg-gray-100 rounded-lg">
                 <div className="text-center text-gray-400">
                   <QrCode size={48} className="mx-auto mb-2 opacity-30" />
-                  <p className="text-xs">Entrez le mot de passe<br />pour générer le QR code</p>
+                  <p className="text-xs whitespace-pre-line">{t('widgets.wifi.qrPrompt')}</p>
                 </div>
               </div>
             )}
@@ -131,8 +133,8 @@ const QrCodeModal: React.FC<{
 
           <p className="text-xs text-gray-500 text-center">
             {qrUrl
-              ? 'Scannez ce QR code avec votre appareil pour vous connecter automatiquement'
-              : 'L\'API Freebox ne retourne pas les mots de passe WiFi pour des raisons de sécurité'}
+              ? t('widgets.wifi.qrScanHint')
+              : t('widgets.wifi.qrSecurityHint')}
           </p>
         </div>
       </div>
@@ -141,13 +143,14 @@ const QrCodeModal: React.FC<{
 };
 
 export const WifiPanel: React.FC<WifiPanelProps> = ({ networks, onToggle }) => {
+  const { t } = useTranslation();
   const [selectedNetwork, setSelectedNetwork] = useState<WifiNetwork | null>(null);
 
   // Handle WiFi toggle with confirmation - warns that it may restart WiFi module
   const handleToggle = (net: WifiNetwork, enabled: boolean) => {
-    const action = enabled ? 'activer' : 'désactiver';
+    const action = enabled ? t('widgets.wifi.toggleEnable') : t('widgets.wifi.toggleDisable');
     const confirmed = window.confirm(
-      `⚠️ Attention !\n\nVous allez ${action} le réseau WiFi "${net.ssid}" (${net.band}).\n\nCette action peut redémarrer le module WiFi de la Freebox et couper temporairement toutes les connexions WiFi.\n\nContinuer ?`
+      t('widgets.wifi.toggleConfirm', { action, ssid: net.ssid, band: net.band })
     );
     if (!confirmed) return;
     onToggle?.(net.id, enabled);
@@ -169,7 +172,7 @@ export const WifiPanel: React.FC<WifiPanelProps> = ({ networks, onToggle }) => {
                     SSID <span className="text-white">{net.ssid}</span>
                   </div>
                   <div className="text-xs text-gray-500">
-                    WIFI {net.band} / {net.channelWidth} MHz / Canal {net.channel || 'Auto'}
+                    WIFI {net.band} / {net.channelWidth} MHz / {t('widgets.wifi.channel', { channel: net.channel || 'Auto' })}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -181,7 +184,7 @@ export const WifiPanel: React.FC<WifiPanelProps> = ({ networks, onToggle }) => {
                   <button
                     onClick={() => setSelectedNetwork(net)}
                     className="p-1.5 hover:bg-gray-700 rounded-lg transition-colors"
-                    title="Afficher QR code"
+                    title={t('widgets.wifi.showQr')}
                   >
                     <QrCode size={18} className="text-gray-400 hover:text-white transition-colors" />
                   </button>
@@ -207,8 +210,8 @@ export const WifiPanel: React.FC<WifiPanelProps> = ({ networks, onToggle }) => {
               </div>
 
               <div className="flex justify-between mt-2 text-xs text-gray-500 font-mono">
-                <span>Taux d'occupation {estimatedLoad}%</span>
-                <span className="text-emerald-400">Appareils {deviceCount}</span>
+                <span>{t('widgets.wifi.load', { load: estimatedLoad })}</span>
+                <span className="text-emerald-400">{t('widgets.wifi.devices', { count: deviceCount })}</span>
               </div>
             </div>
           );

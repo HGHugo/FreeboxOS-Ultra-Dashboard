@@ -1,7 +1,37 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
-import { API_ROUTES } from '../utils/constants';
+import { API_ROUTES, formatBitrate } from '../utils/constants';
+import { getLocale, t } from '../i18n';
 import type { LogEntry } from '../types';
+
+interface RawConnectionLog {
+  id?: number;
+  date: number;
+  type: string;
+  msg?: string;
+  link?: string;
+  conn?: string;
+  state?: string;
+  bw_down?: number;
+  bw_up?: number;
+}
+
+const formatConnectionLogMessage = (log: RawConnectionLog): string => {
+  if (log.msg) return log.msg;
+  if (log.type === 'link' && log.link) {
+    const label = t(log.state === 'up' ? 'history.linkUp' : 'history.linkDown', { link: log.link.toUpperCase() });
+    if (log.state === 'up' && (log.bw_down || log.bw_up)) {
+      const down = log.bw_down ? `${formatBitrate(log.bw_down)} ↓` : '';
+      const up = log.bw_up ? `${formatBitrate(log.bw_up)} ↑` : '';
+      return `${label} (${[down, up].filter(Boolean).join(' / ')})`;
+    }
+    return label;
+  }
+  if (log.type === 'conn' && log.conn) {
+    return t(log.state === 'up' ? 'history.connUp' : 'history.connDown', { conn: log.conn });
+  }
+  return t('history.networkEvent');
+};
 
 interface HistoryState {
   logs: LogEntry[];
@@ -20,13 +50,13 @@ const formatTimestamp = (ts: number): string => {
   const diffDays = Math.floor(diff / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) {
-    return `Aujourd'hui ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+    return t('history.todayAt', { time: date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) });
   } else if (diffDays === 1) {
-    return `Hier ${date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+    return t('history.yesterdayAt', { time: date.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }) });
   } else if (diffDays < 7) {
-    return `Il y a ${diffDays} jours`;
+    return t('history.daysAgo', { days: diffDays });
   } else {
-    return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+    return date.toLocaleDateString(getLocale(), { day: 'numeric', month: 'short' });
   }
 };
 
@@ -45,7 +75,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
     try {
       // Fetch multiple sources in parallel - all are optional
       const [connectionLogsRes, callsRes, notificationsRes] = await Promise.allSettled([
-        api.get<Array<{ date: number; type: string; msg: string }>>(API_ROUTES.CONNECTION_LOGS),
+        api.get<RawConnectionLog[]>(API_ROUTES.CONNECTION_LOGS),
         api.get<Array<{ id: number; datetime: number; type: string; name: string; number: string }>>(API_ROUTES.CALLS),
         api.get<Array<{ id: string; created_at: number; type: string; title: string; body: string }>>(API_ROUTES.NOTIFICATIONS)
       ]);
@@ -57,11 +87,11 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
         const connectionLogs = connectionLogsRes.value.result;
         for (const log of connectionLogs.slice(0, 10)) {
           logs.push({
-            id: `conn-${log.date}`,
-            type: log.type === 'error' ? 'error' : log.type === 'warning' ? 'warning' : 'info',
-            message: log.msg || 'Événement réseau',
+            id: `conn-${log.id ?? log.date}`,
+            type: log.type === 'error' ? 'error' : log.type === 'warning' || log.state === 'down' ? 'warning' : log.state === 'up' ? 'success' : 'info',
+            message: formatConnectionLogMessage(log),
             timestamp: formatTimestamp(log.date),
-            icon: log.type === 'up' ? 'wifi' : log.type === 'down' ? 'wifi-off' : 'refresh',
+            icon: log.state === 'up' || log.type === 'up' ? 'wifi' : log.state === 'down' || log.type === 'down' ? 'wifi-off' : 'refresh',
             rawTimestamp: log.date
           });
         }
@@ -76,7 +106,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
           logs.push({
             id: `call-${call.id}`,
             type: isMissed ? 'warning' : 'info',
-            message: `${isIncoming ? 'Appel reçu' : 'Appel émis'} ${call.name || call.number}`,
+            message: `${t(isIncoming ? 'history.callReceived' : 'history.callOutgoing')} ${call.name || call.number}`,
             timestamp: formatTimestamp(call.datetime),
             icon: 'phone',
             rawTimestamp: call.datetime
@@ -91,7 +121,7 @@ export const useHistoryStore = create<HistoryState>((set, get) => ({
           logs.push({
             id: `notif-${notif.id}`,
             type: notif.type === 'error' ? 'error' : notif.type === 'warning' ? 'warning' : 'info',
-            message: notif.title || notif.body || 'Notification',
+            message: notif.title || notif.body || t('history.notification'),
             timestamp: formatTimestamp(notif.created_at),
             icon: 'info',
             rawTimestamp: notif.created_at

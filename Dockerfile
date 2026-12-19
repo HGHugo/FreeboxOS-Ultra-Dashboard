@@ -15,7 +15,7 @@ WORKDIR /app
 
 # Install dependencies first (better caching)
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --no-audit --no-fund
 
 # Copy source files
 COPY . .
@@ -33,7 +33,7 @@ RUN npm run build
 FROM --platform=$BUILDPLATFORM node:20-alpine AS deps
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 
 # Stage 3: Production image (target platform)
 # Runs plain Node on a pre-bundled JS entrypoint — no TypeScript, no tsx,

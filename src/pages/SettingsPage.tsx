@@ -35,6 +35,7 @@ import { useLanStore } from '../stores/lanStore';
 import { useAuthStore } from '../stores/authStore';
 import { useSystemStore } from '../stores/systemStore';
 import { getPermissionErrorMessage, getPermissionShortError, getFreeboxSettingsUrl } from '../utils/permissions';
+import { useTranslation } from '../i18n';
 
 interface SettingsPageProps {
   onBack: () => void;
@@ -85,7 +86,9 @@ const Section: React.FC<{
   children: React.ReactNode;
   permissionError?: string | null;
   freeboxSettingsUrl?: string | null;
-}> = ({ title, icon: Icon, children, permissionError, freeboxSettingsUrl }) => (
+}> = ({ title, icon: Icon, children, permissionError, freeboxSettingsUrl }) => {
+  const { t } = useTranslation();
+  return (
   <div className={`bg-[#121212] rounded-xl border border-gray-800 overflow-hidden ${permissionError ? 'opacity-60' : ''}`}>
     <div className="flex items-center gap-3 px-4 py-3 border-b border-gray-800 bg-[#0f0f0f]">
       <Icon size={18} className="text-gray-400" />
@@ -104,7 +107,7 @@ const Section: React.FC<{
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 underline"
               >
-                Ouvrir les paramètres Freebox
+                {t('common.openSettings')}
                 <ExternalLink size={12} />
               </a>
             </>
@@ -114,9 +117,11 @@ const Section: React.FC<{
     )}
     <div className={`px-4 ${permissionError ? 'pointer-events-none' : ''}`}>{children}</div>
   </div>
-);
+  );
+};
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<SettingsTab>('network');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -331,7 +336,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         }
       }
     } catch {
-      setError('Erreur lors du chargement des paramètres');
+      setError(t('pages.settings.loadError'));
     } finally {
       setIsLoading(false);
     }
@@ -355,7 +360,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
 
     // If nothing changed, don't send request
     if (Object.keys(changedFields).length === 0) {
-      showSuccess('Aucune modification à enregistrer');
+      showSuccess(t('pages.settings.noChanges'));
       return;
     }
 
@@ -363,7 +368,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     try {
       const response = await api.put(API_ROUTES.CONNECTION_CONFIG, changedFields);
       if (response.success) {
-        showSuccess('Paramètres réseau enregistrés');
+        showSuccess(t('pages.settings.networkSaved'));
         // Update original config to reflect saved state
         setOriginalConnectionConfig({ ...connectionConfig });
       } else {
@@ -382,7 +387,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     try {
       const response = await api.put(API_ROUTES.SETTINGS_DHCP, dhcpConfig);
       if (response.success) {
-        showSuccess('Paramètres DHCP enregistrés');
+        showSuccess(t('pages.settings.dhcpSaved'));
       } else {
         setError(response.error?.message || 'Erreur lors de la sauvegarde');
       }
@@ -426,7 +431,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
       }
 
       if (response.success) {
-        showSuccess(editingLease.id ? 'Bail statique modifié' : 'Bail statique ajouté');
+        showSuccess(editingLease.id ? t('pages.settings.leaseUpdated') : t('pages.settings.leaseAdded'));
         setShowLeaseModal(false);
         setEditingLease(null);
         // Refresh leases
@@ -442,12 +447,12 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   };
 
   const deleteStaticLease = async (id: string) => {
-    if (!confirm('Voulez-vous vraiment supprimer ce bail statique ?')) return;
+    if (!confirm(t('pages.settings.confirmDeleteLease'))) return;
     setIsLoading(true);
     try {
       const response = await api.delete(`${API_ROUTES.DHCP_STATIC_LEASES}/${id}`);
       if (response.success) {
-        showSuccess('Bail statique supprimé');
+        showSuccess(t('pages.settings.leaseDeleted'));
         // Refresh leases
         fetchSettings();
       } else {
@@ -466,7 +471,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     try {
       const response = await api.put(API_ROUTES.SETTINGS_FTP, ftpConfig);
       if (response.success) {
-        showSuccess('Paramètres FTP enregistrés');
+        showSuccess(t('pages.settings.ftpSaved'));
       } else {
         setError(response.error?.message || 'Erreur lors de la sauvegarde');
       }
@@ -483,7 +488,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     try {
       const response = await api.put(API_ROUTES.SETTINGS_LCD, lcdConfig);
       if (response.success) {
-        showSuccess('Paramètres écran enregistrés');
+        showSuccess(t('pages.settings.lcdSaved'));
       } else {
         setError(response.error?.message || 'Erreur lors de la sauvegarde');
       }
@@ -500,7 +505,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
     try {
       const response = await api.put(API_ROUTES.WIFI_PLANNING, wifiPlanning);
       if (response.success) {
-        showSuccess('Planification WiFi enregistrée');
+        showSuccess(t('modals.wifi.planningSaved'));
       } else {
         setError(response.error?.message || 'Erreur lors de la sauvegarde');
       }
@@ -512,26 +517,26 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
   };
 
   const handleReboot = async () => {
-    if (confirm('Êtes-vous sûr de vouloir redémarrer la Freebox ?')) {
+    if (confirm(t('app.confirmReboot'))) {
       setIsLoading(true);
       const success = await reboot();
       setIsLoading(false);
       
       if (success) {
-        showSuccess('Redémarrage en cours...');
+        showSuccess(t('app.rebooting'));
       } else {
-        setError('Échec du redémarrage');
+        setError(t('pages.settings.rebootFailed'));
       }
     }
   };
 
   const tabs: { id: SettingsTab; label: string; icon: React.ElementType }[] = [
-    { id: 'network', label: 'Réseau', icon: Globe },
+    { id: 'network', label: t('pages.settings.tabNetwork'), icon: Globe },
     { id: 'wifi', label: 'WiFi', icon: Wifi },
     { id: 'dhcp', label: 'DHCP', icon: Network },
-    { id: 'storage', label: 'Stockage', icon: HardDrive },
-    { id: 'security', label: 'Sécurité', icon: Shield },
-    { id: 'system', label: 'Système', icon: Server }
+    { id: 'storage', label: t('pages.settings.tabStorage'), icon: HardDrive },
+    { id: 'security', label: t('pages.settings.tabSecurity'), icon: Shield },
+    { id: 'system', label: t('pages.settings.tabSystem'), icon: Server }
   ];
 
   return (
@@ -552,8 +557,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   <Settings size={24} className="text-gray-300" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-white">Paramètres</h1>
-                  <p className="text-sm text-gray-500">Configuration de la Freebox</p>
+                  <h1 className="text-xl font-bold text-white">{t('pages.settings.title')}</h1>
+                  <p className="text-sm text-gray-500">{t('pages.settings.subtitle')}</p>
                 </div>
               </div>
             </div>
@@ -617,10 +622,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {/* Network settings */}
         {!isLoading && activeTab === 'network' && connectionConfig && (
           <div className="space-y-6">
-            <Section title="Accès distant" icon={Globe} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.remoteAccess')} icon={Globe} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="Accès distant"
-                description="Permet l'accès à la Freebox depuis Internet"
+                label={t('pages.settings.remoteAccess')}
+                description={t('pages.settings.remoteAccessDesc')}
               >
                 <Toggle
                   enabled={connectionConfig.remote_access}
@@ -628,8 +633,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 />
               </SettingRow>
               <SettingRow
-                label="Port d'accès distant"
-                description="Port HTTP pour l'accès distant à la Freebox"
+                label={t('pages.settings.remotePort')}
+                description={t('pages.settings.remotePortDesc')}
               >
                 <input
                   type="number"
@@ -640,10 +645,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               </SettingRow>
             </Section>
 
-            <Section title="Options réseau" icon={Network} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.networkOptions')} icon={Network} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="Réponse au ping"
-                description="Répond aux requêtes ping depuis Internet"
+                label={t('pages.settings.ping')}
+                description={t('pages.settings.pingDesc')}
               >
                 <Toggle
                   enabled={connectionConfig.ping}
@@ -652,7 +657,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               </SettingRow>
               <SettingRow
                 label="Wake on LAN"
-                description="Permet de réveiller les appareils depuis Internet"
+                description={t('pages.settings.wolDesc')}
               >
                 <Toggle
                   enabled={connectionConfig.wol}
@@ -660,8 +665,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 />
               </SettingRow>
               <SettingRow
-                label="Blocage de publicités"
-                description="Active le blocage DNS des publicités"
+                label={t('pages.settings.adblock')}
+                description={t('pages.settings.adblockDesc')}
               >
                 <Toggle
                   enabled={connectionConfig.adblock}
@@ -676,7 +681,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               className={`flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <Save size={16} />
-              Enregistrer
+              {t('common.save')}
             </button>
           </div>
         )}
@@ -684,10 +689,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {/* WiFi settings */}
         {!isLoading && activeTab === 'wifi' && (
           <div className="space-y-6">
-            <Section title="Planification WiFi" icon={Clock} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('modals.wifi.planningTitle')} icon={Clock} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="Planification active"
-                description="Active les horaires d'extinction automatique du WiFi"
+                label={t('pages.settings.planningActive')}
+                description={t('pages.settings.planningActiveDesc')}
               >
                 <Toggle
                   enabled={wifiPlanning?.enabled || false}
@@ -695,16 +700,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 />
               </SettingRow>
               <div className="py-4 text-sm text-gray-500">
-                <p>Configurez les plages horaires dans l'interface détaillée.</p>
-                <p className="mt-2">Le WiFi peut être automatiquement désactivé la nuit pour économiser l'énergie.</p>
+                <p>{t('pages.settings.planningHint1')}</p>
+                <p className="mt-2">{t('pages.settings.planningHint2')}</p>
               </div>
             </Section>
 
-            <Section title="Filtrage MAC" icon={Shield} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('modals.wifi.macFilterTitle')} icon={Shield} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <div className="py-4 text-sm text-gray-500">
-                <p>Le filtrage MAC permet de restreindre l'accès au WiFi à des appareils spécifiques.</p>
-                <p className="mt-2">Mode liste blanche : seuls les appareils autorisés peuvent se connecter.</p>
-                <p>Mode liste noire : les appareils listés sont bloqués.</p>
+                <p>{t('pages.settings.macHint1')}</p>
+                <p className="mt-2">{t('pages.settings.macHint2')}</p>
+                <p>{t('pages.settings.macHint3')}</p>
               </div>
             </Section>
 
@@ -715,7 +720,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 className={`flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 <Save size={16} />
-                Enregistrer
+                {t('common.save')}
               </button>
             )}
           </div>
@@ -724,17 +729,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {/* DHCP settings */}
         {!isLoading && activeTab === 'dhcp' && dhcpConfig && (
           <div className="space-y-6">
-            <Section title="Serveur DHCP" icon={Network} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.dhcpServer')} icon={Network} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="DHCP activé"
-                description="Attribution automatique des adresses IP"
+                label={t('pages.settings.dhcpEnabled')}
+                description={t('pages.settings.dhcpEnabledDesc')}
               >
                 <Toggle
                   enabled={dhcpConfig.enabled}
                   onChange={(v) => setDhcpConfig({ ...dhcpConfig, enabled: v })}
                 />
               </SettingRow>
-              <SettingRow label="Début de plage IP">
+              <SettingRow label={t('pages.settings.ipStart')}>
                 <input
                   type="text"
                   value={dhcpConfig.ip_range_start}
@@ -742,7 +747,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   className="w-40 px-3 py-1.5 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white text-sm font-mono focus:outline-none focus:border-blue-500"
                 />
               </SettingRow>
-              <SettingRow label="Fin de plage IP">
+              <SettingRow label={t('pages.settings.ipEnd')}>
                 <input
                   type="text"
                   value={dhcpConfig.ip_range_end}
@@ -751,8 +756,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 />
               </SettingRow>
               <SettingRow
-                label="Serveurs DNS"
-                description="Serveurs DNS distribués aux clients DHCP"
+                label={t('pages.settings.dnsServers')}
+                description={t('pages.settings.dnsDesc')}
               >
                 <div className="flex flex-col gap-2">
                   {(dhcpConfig.dns || []).map((dns, index) => (
@@ -774,7 +779,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                           setDhcpConfig({ ...dhcpConfig, dns: newDns });
                         }}
                         className="p-1.5 hover:bg-gray-800 rounded text-red-400 hover:text-red-300 transition-colors"
-                        title="Supprimer"
+                        title={t('common.delete')}
                       >
                         <Trash2 size={14} />
                       </button>
@@ -789,14 +794,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                       className="flex items-center gap-2 px-3 py-1.5 bg-[#1a1a1a] hover:bg-[#252525] border border-gray-700 rounded-lg text-gray-400 hover:text-white text-sm transition-colors w-fit"
                     >
                       <Plus size={14} />
-                      Ajouter DNS
+                      {t('pages.settings.addDns')}
                     </button>
                   )}
                 </div>
               </SettingRow>
               <SettingRow
-                label="Attribution persistante"
-                description="Conserver l'attribution IP entre les redémarrages"
+                label={t('pages.settings.stickyAssign')}
+                description={t('pages.settings.stickyAssignDesc')}
               >
                 <Toggle
                   enabled={dhcpConfig.sticky_assign}
@@ -811,20 +816,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               className={`flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <Save size={16} />
-              Enregistrer
+              {t('common.save')}
             </button>
 
             {/* Static Leases Section */}
-            <Section title="Baux DHCP statiques" icon={Network} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.staticLeases')} icon={Network} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <div className="flex items-center justify-between py-3">
-                <span className="text-xs text-gray-500">({staticLeases.length} bail{staticLeases.length !== 1 ? 'x' : ''})</span>
+                <span className="text-xs text-gray-500">{t('pages.settings.leasesCount', { count: staticLeases.length })}</span>
                 <button
                   onClick={addStaticLease}
                   disabled={!hasPermission('settings')}
                   className={`flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <Plus size={14} />
-                  Ajouter
+                  {t('common.add')}
                 </button>
               </div>
               <div className="overflow-x-auto">
@@ -832,11 +837,11 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   <table className="w-full">
                     <thead className="bg-[#0a0a0a] border-b border-gray-800">
                       <tr>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Adresse MAC</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">{t('modals.traffic.mac')}</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">IP</th>
-                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Commentaire</th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">{t('pages.settings.comment')}</th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-400 uppercase">Hostname</th>
-                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase">Actions</th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-400 uppercase">{t('pages.settings.actions')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800">
@@ -851,14 +856,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                               <button
                                 onClick={() => editStaticLease(lease)}
                                 className="p-1.5 hover:bg-gray-800 rounded text-blue-400 hover:text-blue-300 transition-colors"
-                                title="Modifier"
+                                title={t('common.edit')}
                               >
                                 <Edit2 size={14} />
                               </button>
                               <button
                                 onClick={() => deleteStaticLease(lease.id)}
                                 className="p-1.5 hover:bg-gray-800 rounded text-red-400 hover:text-red-300 transition-colors"
-                                title="Supprimer"
+                                title={t('common.delete')}
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -871,8 +876,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 ) : (
                   <div className="py-8 text-center text-gray-500">
                     <Network size={32} className="mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">Aucun bail statique configuré</p>
-                    <p className="text-xs mt-1">Cliquez sur "Ajouter" pour en créer un</p>
+                    <p className="text-sm">{t('pages.settings.noLeases')}</p>
+                    <p className="text-xs mt-1">{t('pages.settings.noLeasesHint')}</p>
                   </div>
                 )}
               </div>
@@ -883,10 +888,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {/* Storage (FTP) settings */}
         {!isLoading && activeTab === 'storage' && ftpConfig && (
           <div className="space-y-6">
-            <Section title="Serveur FTP" icon={Share2} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.ftpServer')} icon={Share2} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="FTP activé"
-                description="Permet l'accès aux fichiers via FTP"
+                label={t('pages.settings.ftpEnabled')}
+                description={t('pages.settings.ftpEnabledDesc')}
               >
                 <Toggle
                   enabled={ftpConfig.enabled}
@@ -894,8 +899,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 />
               </SettingRow>
               <SettingRow
-                label="Accès anonyme"
-                description="Permet l'accès sans authentification"
+                label={t('pages.settings.ftpAnon')}
+                description={t('pages.settings.ftpAnonDesc')}
               >
                 <Toggle
                   enabled={ftpConfig.allow_anonymous}
@@ -903,15 +908,15 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 />
               </SettingRow>
               <SettingRow
-                label="Écriture anonyme"
-                description="Permet aux anonymes de créer/modifier des fichiers"
+                label={t('pages.settings.ftpAnonWrite')}
+                description={t('pages.settings.ftpAnonWriteDesc')}
               >
                 <Toggle
                   enabled={ftpConfig.allow_anonymous_write}
                   onChange={(v) => setFtpConfig({ ...ftpConfig, allow_anonymous_write: v })}
                 />
               </SettingRow>
-              <SettingRow label="Port FTP">
+              <SettingRow label={t('pages.settings.ftpPort')}>
                 <input
                   type="number"
                   value={ftpConfig.port_ctrl}
@@ -927,7 +932,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               className={`flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <Save size={16} />
-              Enregistrer
+              {t('common.save')}
             </button>
           </div>
         )}
@@ -935,10 +940,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {/* Security settings */}
         {!isLoading && activeTab === 'security' && (
           <div className="space-y-6">
-            <Section title="Contrôle parental" icon={Users} permissionError={!hasPermission('parental') ? getPermissionErrorMessage('parental') : null} freeboxSettingsUrl={!hasPermission('parental') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('modals.parental.title')} icon={Users} permissionError={!hasPermission('parental') ? getPermissionErrorMessage('parental') : null} freeboxSettingsUrl={!hasPermission('parental') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="Règles de filtrage"
-                description="Règles de contrôle parental pour limiter l'accès Internet"
+                label={t('pages.settings.parentalRules')}
+                description={t('pages.settings.parentalRulesDesc')}
               >
                 <button
                   onClick={() => setShowParentalModal(true)}
@@ -946,7 +951,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   className={`flex items-center gap-2 px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-sm rounded-lg transition-colors ${!hasPermission('parental') ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <ExternalLink size={14} />
-                  Gérer
+                  {t('app.dashboard.manage')}
                 </button>
               </SettingRow>
               {parentalProfiles.length > 0 && (
@@ -961,16 +966,16 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               )}
               {parentalProfiles.length === 0 && (
                 <div className="py-4 text-sm text-gray-500">
-                  <p>Cliquez sur "Gérer" pour configurer les règles de contrôle parental.</p>
-                  <p className="mt-2">Limitez l'accès Internet pour certains appareils par horaires ou de façon permanente.</p>
+                  <p>{t('pages.settings.parentalHint1')}</p>
+                  <p className="mt-2">{t('pages.settings.parentalHint2')}</p>
                 </div>
               )}
             </Section>
 
-            <Section title="Pare-feu - Redirection de ports" icon={Shield} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.firewallTitle')} icon={Shield} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="Règles actives"
-                description="Redirections de ports configurées sur la Freebox"
+                label={t('pages.settings.activeRules')}
+                description={t('pages.settings.activeRulesDesc')}
               >
                 <div className="flex items-center gap-3">
                   <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-sm">
@@ -982,7 +987,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     className={`flex items-center gap-2 px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white text-sm rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     <ExternalLink size={14} />
-                    Gérer
+                    {t('app.dashboard.manage')}
                   </button>
                 </div>
               </SettingRow>
@@ -997,29 +1002,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                         </p>
                       </div>
                       <span className={`px-2 py-0.5 rounded text-xs ${rule.enabled ? 'bg-emerald-500/20 text-emerald-400' : 'bg-gray-700 text-gray-400'}`}>
-                        {rule.enabled ? 'Actif' : 'Inactif'}
+                        {rule.enabled ? t('common.active') : t('common.inactive')}
                       </span>
                     </div>
                   ))}
                   {portForwardingRules.length > 5 && (
                     <p className="text-xs text-gray-500 text-center py-2">
-                      + {portForwardingRules.length - 5} autres règles
+                      {t('pages.settings.moreRules', { count: portForwardingRules.length - 5 })}
                     </p>
                   )}
                 </div>
               )}
               {portForwardingRules.length === 0 && (
                 <div className="py-4 text-sm text-gray-500">
-                  <p>Aucune redirection de port configurée.</p>
-                  <p className="mt-2">Les redirections permettent d'exposer des services internes sur Internet.</p>
+                  <p>{t('pages.settings.noRedirHint1')}</p>
+                  <p className="mt-2">{t('pages.settings.noRedirHint2')}</p>
                 </div>
               )}
             </Section>
 
-            <Section title="Serveur VPN" icon={Lock} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('modals.vpn.title')} icon={Lock} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <SettingRow
-                label="Serveur VPN"
-                description="Permet de se connecter au réseau local depuis l'extérieur"
+                label={t('modals.vpn.title')}
+                description={t('pages.settings.vpnDesc')}
               >
                 <div className="flex items-center gap-3">
                   <span className={`px-3 py-1 rounded-full text-sm ${
@@ -1027,7 +1032,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                       ? 'bg-emerald-500/20 text-emerald-400'
                       : 'bg-gray-700 text-gray-400'
                   }`}>
-                    {vpnServerConfig?.enabled ? 'Activé' : 'Désactivé'}
+                    {vpnServerConfig?.enabled ? t('common.enabled') : t('common.disabled')}
                   </span>
                   <button
                     onClick={() => setShowVpnModal(true)}
@@ -1035,17 +1040,17 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                     className={`flex items-center gap-2 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-sm rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
                   >
                     <ExternalLink size={14} />
-                    Gérer
+                    {t('app.dashboard.manage')}
                   </button>
                 </div>
               </SettingRow>
               {vpnUsers.length > 0 && (
                 <SettingRow
-                  label="Utilisateurs VPN"
-                  description="Comptes configurés pour l'accès VPN"
+                  label={t('pages.settings.vpnUsers')}
+                  description={t('pages.settings.vpnUsersDesc')}
                 >
                   <span className="px-3 py-1 bg-blue-500/20 text-blue-400 rounded-full text-sm">
-                    {vpnUsers.length} utilisateur{vpnUsers.length !== 1 ? 's' : ''}
+                    {t('pages.settings.vpnUsersCount', { count: vpnUsers.length })}
                   </span>
                 </SettingRow>
               )}
@@ -1063,8 +1068,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               )}
               {!vpnServerConfig && vpnUsers.length === 0 && (
                 <div className="py-4 text-sm text-gray-500">
-                  <p>Le serveur VPN n'est pas configuré.</p>
-                  <p className="mt-2">Protocoles supportés : OpenVPN, WireGuard, PPTP.</p>
+                  <p>{t('pages.settings.vpnNotConfigured')}</p>
+                  <p className="mt-2">{t('pages.settings.vpnProtocols')}</p>
                 </div>
               )}
             </Section>
@@ -1074,8 +1079,8 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {/* System settings */}
         {!isLoading && activeTab === 'system' && lcdConfig && (
           <div className="space-y-6">
-            <Section title="Écran LCD" icon={Monitor} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
-              <SettingRow label="Luminosité">
+            <Section title={t('pages.settings.lcdTitle')} icon={Monitor} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+              <SettingRow label={t('pages.settings.brightness')}>
                 <div className="flex items-center gap-3">
                   <input
                     type="range"
@@ -1088,21 +1093,21 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   <span className="text-sm text-gray-400 w-12">{lcdConfig.brightness}%</span>
                 </div>
               </SettingRow>
-              <SettingRow label="Orientation">
+              <SettingRow label={t('pages.settings.orientation')}>
                 <select
                   value={lcdConfig.orientation}
                   onChange={(e) => setLcdConfig({ ...lcdConfig, orientation: parseInt(e.target.value) })}
                   className="px-3 py-1.5 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
                 >
-                  <option value={0}>Normal</option>
+                  <option value={0}>{t('downloads.details.priorityNormal')}</option>
                   <option value={90}>90°</option>
                   <option value={180}>180°</option>
                   <option value={270}>270°</option>
                 </select>
               </SettingRow>
               <SettingRow
-                label="Forcer l'orientation"
-                description="Empêche la rotation automatique"
+                label={t('pages.settings.forceOrientation')}
+                description={t('pages.settings.forceOrientationDesc')}
               >
                 <Toggle
                   enabled={lcdConfig.orientation_forced}
@@ -1113,10 +1118,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
 
             {/* LED Strip section - Only shown for Ultra 25 ans edition */}
             {lcdConfig.led_strip_enabled !== undefined && (
-              <Section title="Bandeau LED" icon={Lightbulb} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+              <Section title={t('pages.settings.ledStrip')} icon={Lightbulb} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
                 <SettingRow
-                  label="Bandeau LED activé"
-                  description="Active ou désactive le bandeau LED"
+                  label={t('pages.settings.ledStripEnabled')}
+                  description={t('pages.settings.ledStripEnabledDesc')}
                 >
                   <Toggle
                     enabled={lcdConfig.led_strip_enabled ?? false}
@@ -1125,7 +1130,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 </SettingRow>
                 {lcdConfig.led_strip_enabled && (
                   <>
-                    <SettingRow label="Luminosité LED">
+                    <SettingRow label={t('pages.settings.ledBrightness')}>
                       <div className="flex items-center gap-3">
                         <input
                           type="range"
@@ -1138,7 +1143,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                         <span className="text-sm text-gray-400 w-12">{lcdConfig.led_strip_brightness ?? 50}%</span>
                       </div>
                     </SettingRow>
-                    <SettingRow label="Animation">
+                    <SettingRow label={t('pages.settings.animation')}>
                       <select
                         value={lcdConfig.led_strip_animation ?? 'breathing'}
                         onChange={(e) => setLcdConfig({ ...lcdConfig, led_strip_animation: e.target.value })}
@@ -1156,25 +1161,25 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               </Section>
             )}
 
-            <Section title="Actions système" icon={Power} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
+            <Section title={t('pages.settings.systemActions')} icon={Power} permissionError={!hasPermission('settings') ? getPermissionErrorMessage('settings') : null} freeboxSettingsUrl={!hasPermission('settings') ? getFreeboxSettingsUrl(freeboxUrl) : null}>
               <div className="py-4 space-y-3">
                 <button
                   onClick={handleReboot}
                   disabled={!hasPermission('settings')}
                   className={`w-full flex items-center justify-between px-4 py-3 bg-[#1a1a1a] hover:bg-[#252525] border border-gray-700 rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
-                  <span className="text-sm text-white">Redémarrer la Freebox</span>
+                  <span className="text-sm text-white">{t('pages.settings.rebootFreebox')}</span>
                   <Power size={16} className="text-orange-400" />
                 </button>
                 <button
                   onClick={() => setShowRebootScheduleModal(true)}
                   className="w-full flex items-center justify-between px-4 py-3 bg-[#1a1a1a] hover:bg-[#252525] border border-gray-700 rounded-lg transition-colors"
                 >
-                  <span className="text-sm text-white">Programmer le redémarrage</span>
+                  <span className="text-sm text-white">{t('pages.settings.scheduleReboot')}</span>
                   <Calendar size={16} className="text-blue-400" />
                 </button>
                 <p className="text-xs text-gray-600 px-1">
-                  Le redémarrage prend environ 2-3 minutes. Toutes les connexions seront interrompues.
+                  {t('pages.settings.rebootWarning')}
                 </p>
               </div>
             </Section>
@@ -1185,7 +1190,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
               className={`flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors ${!hasPermission('settings') ? 'opacity-50 cursor-not-allowed' : ''}`}
             >
               <Save size={16} />
-              Enregistrer
+              {t('common.save')}
             </button>
           </div>
         )}
@@ -1194,9 +1199,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {!isLoading && (activeTab === 'network' && !connectionConfig) && (
           <div className="flex flex-col items-center justify-center py-16">
             <AlertCircle size={48} className="text-gray-600 mb-4" />
-            <h3 className="text-lg font-medium text-white mb-2">Paramètres non disponibles</h3>
+            <h3 className="text-lg font-medium text-white mb-2">{t('pages.settings.unavailableTitle')}</h3>
             <p className="text-gray-500 text-center max-w-md">
-              Impossible de charger les paramètres. Vérifiez que vous êtes connecté à la Freebox.
+              {t('pages.settings.unavailableDesc')}
             </p>
           </div>
         )}
@@ -1204,9 +1209,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {!isLoading && (activeTab === 'dhcp' && !dhcpConfig) && (
           <div className="flex flex-col items-center justify-center py-16">
             <Network size={48} className="text-gray-600 mb-4" />
-            <h3 className="text-lg font-medium text-white mb-2">DHCP non disponible</h3>
+            <h3 className="text-lg font-medium text-white mb-2">{t('pages.settings.dhcpUnavailable')}</h3>
             <p className="text-gray-500 text-center max-w-md">
-              Impossible de charger la configuration DHCP.
+              {t('pages.settings.dhcpUnavailableDesc')}
             </p>
           </div>
         )}
@@ -1214,9 +1219,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {!isLoading && (activeTab === 'storage' && !ftpConfig) && (
           <div className="flex flex-col items-center justify-center py-16">
             <HardDrive size={48} className="text-gray-600 mb-4" />
-            <h3 className="text-lg font-medium text-white mb-2">Stockage non disponible</h3>
+            <h3 className="text-lg font-medium text-white mb-2">{t('pages.settings.storageUnavailable')}</h3>
             <p className="text-gray-500 text-center max-w-md">
-              Aucun disque n'est connecté à la Freebox.
+              {t('pages.settings.storageUnavailableDesc')}
             </p>
           </div>
         )}
@@ -1224,9 +1229,9 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
         {!isLoading && (activeTab === 'system' && !lcdConfig) && (
           <div className="flex flex-col items-center justify-center py-16">
             <Monitor size={48} className="text-gray-600 mb-4" />
-            <h3 className="text-lg font-medium text-white mb-2">Paramètres système</h3>
+            <h3 className="text-lg font-medium text-white mb-2">{t('pages.settings.systemUnavailable')}</h3>
             <p className="text-gray-500 text-center max-w-md">
-              Impossible de charger les paramètres de l'écran LCD.
+              {t('pages.settings.systemUnavailableDesc')}
             </p>
           </div>
         )}
@@ -1265,7 +1270,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
             {/* Header */}
             <div className="flex items-center justify-between p-4 border-b border-gray-800">
               <h3 className="text-lg font-semibold text-white">
-                {editingLease.id ? 'Modifier' : 'Ajouter'} un bail statique
+                {editingLease.id ? t('pages.settings.editLease') : t('pages.settings.addLease')}
               </h3>
               <button
                 onClick={() => {
@@ -1282,7 +1287,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
             <div className="p-4 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-2">
-                  Adresse MAC *
+                  {t('modals.traffic.mac')} *
                 </label>
                 <input
                   type="text"
@@ -1296,7 +1301,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-2">
-                  Adresse IP *
+                  {t('pages.settings.ipAddress')}
                 </label>
                 <input
                   type="text"
@@ -1305,18 +1310,18 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                   placeholder="192.168.1.100"
                   className="w-full px-3 py-2 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white font-mono text-sm focus:outline-none focus:border-blue-500"
                 />
-                <p className="text-xs text-gray-500 mt-1">Doit être dans la plage DHCP</p>
+                <p className="text-xs text-gray-500 mt-1">{t('pages.settings.ipRangeHint')}</p>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-400 mb-2">
-                  Commentaire
+                  {t('pages.settings.comment')}
                 </label>
                 <input
                   type="text"
                   value={editingLease.comment}
                   onChange={(e) => setEditingLease({ ...editingLease, comment: e.target.value })}
-                  placeholder="Ex: PC Bureau, NAS, Imprimante..."
+                  placeholder={t('pages.settings.leaseCommentPlaceholder')}
                   className="w-full px-3 py-2 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -1331,7 +1336,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 }}
                 className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
               >
-                Annuler
+                {t('common.cancel')}
               </button>
               <button
                 onClick={saveStaticLease}
@@ -1343,7 +1348,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({ onBack }) => {
                 ) : (
                   <Save size={16} />
                 )}
-                {editingLease.id ? 'Modifier' : 'Ajouter'}
+                {editingLease.id ? t('common.edit') : t('common.add')}
               </button>
             </div>
           </div>

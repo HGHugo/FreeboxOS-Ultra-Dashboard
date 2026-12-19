@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../api/client';
 import { API_ROUTES } from '../../utils/constants';
+import { useTranslation } from '../../i18n';
 import type { Device } from '../../types';
 
 interface ParentalControlModalProps {
@@ -72,6 +73,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
   onClose,
   devices = []
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<'profiles' | 'rules'>('profiles');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,11 +125,11 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
       } else {
         // Check for permission error
         if (profilesRes.error?.code === 'INSUFFICIENT_RIGHTS') {
-          setError('Droits insuffisants. Veuillez ajouter le droit "Gestion des profils utilisateur" à l\'application.');
+          setError(t('modals.parental.insufficientRights'));
           setIsLoading(false);
           return;
         }
-        setError(profilesRes.error?.message || 'Erreur lors du chargement des profils');
+        setError(profilesRes.error?.message || t('modals.parental.loadProfilesError'));
         setIsLoading(false);
         return;
       }
@@ -139,7 +141,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
       }
     } catch (err) {
       console.error('Error fetching parental data:', err);
-      setError('Erreur lors du chargement du contrôle parental');
+      setError(t('modals.parental.loadError'));
     } finally {
       setIsLoading(false);
     }
@@ -184,7 +186,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
   // Create new profile
   const handleCreateProfile = async () => {
     if (!newProfileName.trim()) {
-      setError('Veuillez entrer un nom de profil');
+      setError(t('modals.parental.nameRequired'));
       return;
     }
 
@@ -201,12 +203,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
         await fetchData();
         setIsCreatingProfile(false);
         setNewProfileName('');
-        showSuccess('Profil créé avec succès');
+        showSuccess(t('modals.parental.profileCreated'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la création du profil');
+        setError(response.error?.message || t('modals.parental.createProfileError'));
       }
     } catch {
-      setError('Erreur lors de la création du profil');
+      setError(t('modals.parental.createProfileError'));
     } finally {
       setIsLoading(false);
     }
@@ -214,7 +216,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
 
   // Delete profile
   const handleDeleteProfile = async (profileId: number) => {
-    if (!confirm('Supprimer ce profil ?')) return;
+    if (!confirm(t('modals.parental.confirmDeleteProfile'))) return;
 
     setIsLoading(true);
     setError(null);
@@ -223,12 +225,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
       const response = await api.delete(`${API_ROUTES.PROFILES}/${profileId}`);
       if (response.success) {
         setProfiles(profiles.filter(p => p.id !== profileId));
-        showSuccess('Profil supprimé');
+        showSuccess(t('modals.parental.profileDeleted'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la suppression');
+        setError(response.error?.message || t('modals.vpn.deleteError'));
       }
     } catch {
-      setError('Erreur lors de la suppression');
+      setError(t('modals.vpn.deleteError'));
     } finally {
       setIsLoading(false);
     }
@@ -251,12 +253,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
         setShowDeviceSelector(false);
         setAssigningProfileId(null);
         setSelectedMacs([]);
-        showSuccess('Appareils assignés');
+        showSuccess(t('modals.parental.devicesAssigned'));
       } else {
-        setError(response.error?.message || 'Erreur lors de l\'assignation');
+        setError(response.error?.message || t('modals.parental.assignError'));
       }
     } catch {
-      setError('Erreur lors de l\'assignation');
+      setError(t('modals.parental.assignError'));
     } finally {
       setIsLoading(false);
     }
@@ -277,12 +279,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
 
       if (response.success) {
         await fetchData();
-        showSuccess(`Mode temporaire activé pour ${overrideDuration} minutes`);
+        showSuccess(t('modals.parental.overrideActivated', { min: overrideDuration }));
       } else {
-        setError(response.error?.message || 'Erreur lors de l\'activation du mode temporaire');
+        setError(response.error?.message || t('modals.parental.overrideError'));
       }
     } catch {
-      setError('Erreur lors de l\'activation du mode temporaire');
+      setError(t('modals.parental.overrideError'));
     } finally {
       setIsLoading(false);
     }
@@ -300,12 +302,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
 
       if (response.success) {
         await fetchData();
-        showSuccess('Mode temporaire désactivé');
+        showSuccess(t('modals.parental.overrideDeactivated'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la désactivation');
+        setError(response.error?.message || t('modals.parental.deactivateError'));
       }
     } catch {
-      setError('Erreur lors de la désactivation');
+      setError(t('modals.parental.deactivateError'));
     } finally {
       setIsLoading(false);
     }
@@ -315,7 +317,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
   const handleCreateRule = async () => {
     if (selectedProfileId === null) return;
     if (!newRuleName.trim()) {
-      setError('Veuillez entrer un nom de règle');
+      setError(t('modals.parental.ruleNameRequired'));
       return;
     }
 
@@ -342,12 +344,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
         await fetchRulesForProfile(selectedProfileId);
         setIsCreatingRule(false);
         setNewRuleName('');
-        showSuccess('Règle créée');
+        showSuccess(t('modals.parental.ruleCreated'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la création de la règle');
+        setError(response.error?.message || t('modals.parental.createRuleError'));
       }
     } catch {
-      setError('Erreur lors de la création de la règle');
+      setError(t('modals.parental.createRuleError'));
     } finally {
       setIsLoading(false);
     }
@@ -356,7 +358,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
   // Delete rule
   const handleDeleteRule = async (ruleId: number) => {
     if (selectedProfileId === null) return;
-    if (!confirm('Supprimer cette règle ?')) return;
+    if (!confirm(t('modals.parental.confirmDeleteRule'))) return;
 
     setIsLoading(true);
     setError(null);
@@ -365,12 +367,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
       const response = await api.delete(`${API_ROUTES.NETWORK_CONTROL}/${selectedProfileId}/rules/${ruleId}`);
       if (response.success) {
         await fetchRulesForProfile(selectedProfileId);
-        showSuccess('Règle supprimée');
+        showSuccess(t('modals.parental.ruleDeleted'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la suppression');
+        setError(response.error?.message || t('modals.vpn.deleteError'));
       }
     } catch {
-      setError('Erreur lors de la suppression');
+      setError(t('modals.vpn.deleteError'));
     } finally {
       setIsLoading(false);
     }
@@ -391,12 +393,12 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
 
       if (response.success) {
         await fetchRulesForProfile(selectedProfileId);
-        showSuccess(rule.enabled ? 'Règle désactivée' : 'Règle activée');
+        showSuccess(rule.enabled ? t('modals.parental.ruleDisabled') : t('modals.parental.ruleEnabled'));
       } else {
-        setError(response.error?.message || 'Erreur lors de la modification');
+        setError(response.error?.message || t('modals.parental.modifyError'));
       }
     } catch {
-      setError('Erreur lors de la modification');
+      setError(t('modals.parental.modifyError'));
     } finally {
       setIsLoading(false);
     }
@@ -424,9 +426,9 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
   // Get mode label
   const getModeLabel = (mode: AccessMode) => {
     switch (mode) {
-      case 'allowed': return 'Autorisé';
-      case 'denied': return 'Bloqué';
-      case 'webonly': return 'Web seulement';
+      case 'allowed': return t('modals.parental.modeAllowed');
+      case 'denied': return t('modals.parental.modeDenied');
+      case 'webonly': return t('modals.parental.modeWebonly');
       default: return mode;
     }
   };
@@ -452,13 +454,13 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
   const formatRemainingTime = (timestamp: number): string => {
     const now = Math.floor(Date.now() / 1000);
     const remaining = timestamp - now;
-    if (remaining <= 0) return 'Expiré';
+    if (remaining <= 0) return t('modals.parental.expired');
     if (remaining < 60) return `${remaining}s`;
     if (remaining < 3600) return `${Math.floor(remaining / 60)}min`;
     return `${Math.floor(remaining / 3600)}h ${Math.floor((remaining % 3600) / 60)}min`;
   };
 
-  const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim', 'Vac'];
+  const days = [0, 1, 2, 3, 4, 5, 6].map((i) => t(`daysShort.${i}`)).concat(t('modals.parental.holiday'));
 
   if (!isOpen) return null;
 
@@ -472,8 +474,8 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
               <Shield size={20} className="text-purple-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Contrôle Parental</h2>
-              <p className="text-xs text-gray-500">Gérer les restrictions d'accès Internet par profil</p>
+              <h2 className="text-lg font-semibold text-white">{t('modals.parental.title')}</h2>
+              <p className="text-xs text-gray-500">{t('modals.parental.subtitle')}</p>
             </div>
           </div>
           <button
@@ -495,7 +497,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
             }`}
           >
             <Users size={16} />
-            Profils
+            {t('modals.parental.tabProfiles')}
           </button>
           <button
             onClick={() => setActiveTab('rules')}
@@ -506,7 +508,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
             }`}
           >
             <Clock size={16} />
-            Planification
+            {t('modals.parental.tabPlanning')}
           </button>
         </div>
 
@@ -545,19 +547,19 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                   className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
                 >
                   <Plus size={16} />
-                  Nouveau profil
+                  {t('modals.parental.newProfile')}
                 </button>
               )}
 
               {/* New profile form */}
               {isCreatingProfile && (
                 <div className="p-4 bg-[#1a1a1a] rounded-xl border border-gray-700 space-y-4">
-                  <h3 className="text-sm font-medium text-white">Nouveau profil</h3>
+                  <h3 className="text-sm font-medium text-white">{t('modals.parental.newProfile')}</h3>
                   <input
                     type="text"
                     value={newProfileName}
                     onChange={(e) => setNewProfileName(e.target.value)}
-                    placeholder="Nom du profil (ex: Enfants)"
+                    placeholder={t('modals.parental.profileNamePlaceholder')}
                     className="w-full px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
                   />
                   <div className="flex gap-2">
@@ -567,7 +569,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                       className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors disabled:opacity-50"
                     >
                       <Save size={16} />
-                      Créer
+                      {t('common.create')}
                     </button>
                     <button
                       onClick={() => {
@@ -576,7 +578,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                       }}
                       className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                     >
-                      Annuler
+                      {t('common.cancel')}
                     </button>
                   </div>
                 </div>
@@ -587,8 +589,8 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                 {profiles.length === 0 && !isCreatingProfile && (
                   <div className="py-8 text-center text-gray-500">
                     <User size={32} className="mx-auto mb-2 opacity-50" />
-                    <p>Aucun profil configuré</p>
-                    <p className="text-xs mt-1">Créez un profil pour gérer l'accès Internet de certains appareils</p>
+                    <p>{t('modals.parental.noProfiles')}</p>
+                    <p className="text-xs mt-1">{t('modals.parental.noProfilesHint')}</p>
                   </div>
                 )}
 
@@ -626,16 +628,16 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                   </span>
                                   {nc.override && (
                                     <span className="text-xs text-orange-400">
-                                      (Temporaire: {formatRemainingTime(nc.override_until)})
+                                      {t('modals.parental.tempBadge', { time: formatRemainingTime(nc.override_until) })}
                                     </span>
                                   )}
                                   <span className="text-xs text-gray-500">
-                                    {nc.macs.length} appareil(s)
+                                    {t('modals.parental.devicesCount', { count: nc.macs.length })}
                                   </span>
                                 </>
                               )}
                               {!nc && (
-                                <span className="text-xs text-gray-500">Aucun appareil assigné</span>
+                                <span className="text-xs text-gray-500">{t('modals.parental.noDeviceAssigned')}</span>
                               )}
                             </div>
                           </div>
@@ -644,7 +646,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                           <button
                             onClick={() => handleDeleteProfile(profile.id)}
                             className="p-2 hover:bg-red-900/50 rounded-lg transition-colors"
-                            title="Supprimer"
+                            title={t('common.delete')}
                           >
                             <Trash2 size={14} className="text-red-400" />
                           </button>
@@ -657,7 +659,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                           {/* Devices section */}
                           <div>
                             <div className="flex items-center justify-between mb-2">
-                              <h5 className="text-xs font-medium text-gray-400 uppercase">Appareils</h5>
+                              <h5 className="text-xs font-medium text-gray-400 uppercase">{t('modals.parental.devicesTitle')}</h5>
                               <button
                                 onClick={() => {
                                   setAssigningProfileId(profile.id);
@@ -666,7 +668,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                 }}
                                 className="text-xs text-blue-400 hover:text-blue-300"
                               >
-                                Modifier
+                                {t('common.edit')}
                               </button>
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -684,7 +686,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                 ))
                               )}
                               {(!nc || nc.macs.length === 0) && (
-                                <span className="text-xs text-gray-500">Aucun appareil assigné</span>
+                                <span className="text-xs text-gray-500">{t('modals.parental.noDeviceAssigned')}</span>
                               )}
                             </div>
                           </div>
@@ -692,7 +694,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                           {/* Override section */}
                           {nc && (
                             <div className="p-3 bg-[#252525] rounded-lg">
-                              <h5 className="text-xs font-medium text-gray-400 uppercase mb-3">Mode temporaire</h5>
+                              <h5 className="text-xs font-medium text-gray-400 uppercase mb-3">{t('modals.parental.tempModeTitle')}</h5>
                               {nc.override ? (
                                 <div className="flex items-center justify-between">
                                   <div className="flex items-center gap-2">
@@ -701,7 +703,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                       {getModeLabel(nc.override_mode)}
                                     </span>
                                     <span className="text-sm text-gray-400">
-                                      pendant encore {formatRemainingTime(nc.override_until)}
+                                      {t('modals.parental.forRemaining', { time: formatRemainingTime(nc.override_until) })}
                                     </span>
                                   </div>
                                   <button
@@ -709,7 +711,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                     className="flex items-center gap-1 px-3 py-1.5 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm"
                                   >
                                     <PowerOff size={14} />
-                                    Désactiver
+                                    {t('common.disabled')}
                                   </button>
                                 </div>
                               ) : (
@@ -719,28 +721,28 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                     onChange={(e) => setOverrideMode(e.target.value as AccessMode)}
                                     className="px-3 py-1.5 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white text-sm"
                                   >
-                                    <option value="allowed">Autorisé</option>
-                                    <option value="denied">Bloqué</option>
-                                    <option value="webonly">Web seulement</option>
+                                    <option value="allowed">{t('modals.parental.modeAllowed')}</option>
+                                    <option value="denied">{t('modals.parental.modeDenied')}</option>
+                                    <option value="webonly">{t('modals.parental.modeWebonly')}</option>
                                   </select>
-                                  <span className="text-gray-400 text-sm">pendant</span>
+                                  <span className="text-gray-400 text-sm">{t('modals.parental.forDuration')}</span>
                                   <select
                                     value={overrideDuration}
                                     onChange={(e) => setOverrideDuration(parseInt(e.target.value))}
                                     className="px-3 py-1.5 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white text-sm"
                                   >
-                                    <option value="15">15 min</option>
-                                    <option value="30">30 min</option>
-                                    <option value="60">1 heure</option>
-                                    <option value="120">2 heures</option>
-                                    <option value="240">4 heures</option>
+                                    <option value="15">{t('modals.parental.min15')}</option>
+                                    <option value="30">{t('modals.parental.min30')}</option>
+                                    <option value="60">{t('modals.wifi.h1')}</option>
+                                    <option value="120">{t('modals.wifi.h2')}</option>
+                                    <option value="240">{t('modals.wifi.h4')}</option>
                                   </select>
                                   <button
                                     onClick={() => handleSetOverride(profile.id)}
                                     className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm"
                                   >
                                     <Power size={14} />
-                                    Activer
+                                    {t('common.enabled')}
                                   </button>
                                 </div>
                               )}
@@ -758,7 +760,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                 <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4">
                   <div className="bg-[#1a1a1a] rounded-xl border border-gray-700 w-full max-w-md max-h-[80vh] overflow-hidden flex flex-col">
                     <div className="p-4 border-b border-gray-700">
-                      <h3 className="text-sm font-medium text-white">Assigner des appareils</h3>
+                      <h3 className="text-sm font-medium text-white">{t('modals.parental.assignDevicesTitle')}</h3>
                     </div>
                     <div className="flex-1 overflow-y-auto p-4">
                       {devices.filter(d => d.mac).map((device) => (
@@ -779,7 +781,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                       ))}
                       {devices.filter(d => d.mac).length === 0 && (
                         <p className="px-3 py-4 text-sm text-gray-500 text-center">
-                          Aucun appareil disponible
+                          {t('modals.parental.noDeviceAvailable')}
                         </p>
                       )}
                     </div>
@@ -789,7 +791,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                         className="flex-1 flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg"
                       >
                         <Save size={16} />
-                        Enregistrer
+                        {t('common.save')}
                       </button>
                       <button
                         onClick={() => {
@@ -799,7 +801,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                         }}
                         className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg"
                       >
-                        Annuler
+                        {t('common.cancel')}
                       </button>
                     </div>
                   </div>
@@ -813,7 +815,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
             <div className="space-y-4">
               {/* Profile selector */}
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Sélectionner un profil</label>
+                <label className="block text-xs text-gray-500 mb-1">{t('modals.parental.selectProfile')}</label>
                 <select
                   value={selectedProfileId || ''}
                   onChange={(e) => {
@@ -828,7 +830,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                   }}
                   className="w-full px-3 py-2 bg-[#1a1a1a] border border-gray-700 rounded-lg text-white text-sm focus:outline-none focus:border-blue-500"
                 >
-                  <option value="">Sélectionner...</option>
+                  <option value="">{t('modals.parental.selectPlaceholder')}</option>
                   {profiles.map((profile) => (
                     <option key={profile.id} value={profile.id}>
                       {profile.name}
@@ -846,28 +848,28 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                       className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
                     >
                       <Plus size={16} />
-                      Nouvelle règle
+                      {t('modals.parental.newRule')}
                     </button>
                   )}
 
                   {/* New rule form */}
                   {isCreatingRule && (
                     <div className="p-4 bg-[#1a1a1a] rounded-xl border border-gray-700 space-y-4">
-                      <h3 className="text-sm font-medium text-white">Nouvelle règle de planification</h3>
+                      <h3 className="text-sm font-medium text-white">{t('modals.parental.newRuleTitle')}</h3>
 
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Nom</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('modals.parental.name')}</label>
                         <input
                           type="text"
                           value={newRuleName}
                           onChange={(e) => setNewRuleName(e.target.value)}
-                          placeholder="Ex: Nuit (blocage)"
+                          placeholder={t('modals.parental.ruleNamePlaceholder')}
                           className="w-full px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Mode</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('modals.parental.mode')}</label>
                         <div className="flex gap-2">
                           {(['allowed', 'denied', 'webonly'] as AccessMode[]).map((mode) => (
                             <button
@@ -888,7 +890,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
 
                       <div className="flex gap-4">
                         <div className="flex-1">
-                          <label className="block text-xs text-gray-500 mb-1">De</label>
+                          <label className="block text-xs text-gray-500 mb-1">{t('modals.parental.from')}</label>
                           <input
                             type="time"
                             value={newRuleStartTime}
@@ -897,7 +899,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                           />
                         </div>
                         <div className="flex-1">
-                          <label className="block text-xs text-gray-500 mb-1">À</label>
+                          <label className="block text-xs text-gray-500 mb-1">{t('modals.parental.to')}</label>
                           <input
                             type="time"
                             value={newRuleEndTime}
@@ -908,7 +910,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-xs text-gray-500 mb-2">Jours</label>
+                        <label className="block text-xs text-gray-500 mb-2">{t('modals.parental.days')}</label>
                         <div className="flex flex-wrap gap-2">
                           {days.map((day, idx) => (
                             <button
@@ -937,7 +939,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                           className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors disabled:opacity-50"
                         >
                           <Save size={16} />
-                          Créer
+                          {t('common.create')}
                         </button>
                         <button
                           onClick={() => {
@@ -946,7 +948,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                           }}
                           className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition-colors"
                         >
-                          Annuler
+                          {t('common.cancel')}
                         </button>
                       </div>
                     </div>
@@ -957,8 +959,8 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                     {selectedProfileRules.length === 0 && !isCreatingRule && (
                       <div className="py-8 text-center text-gray-500">
                         <Clock size={32} className="mx-auto mb-2 opacity-50" />
-                        <p>Aucune règle de planification</p>
-                        <p className="text-xs mt-1">Les règles définissent automatiquement le mode d'accès selon l'heure</p>
+                        <p>{t('modals.parental.noRules')}</p>
+                        <p className="text-xs mt-1">{t('modals.parental.noRulesHint')}</p>
                       </div>
                     )}
 
@@ -976,7 +978,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                 {getModeLabel(rule.mode)}
                               </span>
                               {!rule.enabled && (
-                                <span className="text-xs text-gray-500">(Désactivé)</span>
+                                <span className="text-xs text-gray-500">({t('common.disabled')})</span>
                               )}
                             </div>
                             <div className="mt-1 flex items-center gap-2 text-xs text-gray-400">
@@ -994,14 +996,14 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
                                   ? 'hover:bg-gray-700 text-emerald-400'
                                   : 'hover:bg-gray-700 text-gray-500'
                               }`}
-                              title={rule.enabled ? 'Désactiver' : 'Activer'}
+                              title={rule.enabled ? t('common.disabled') : t('common.enabled')}
                             >
                               <Power size={14} />
                             </button>
                             <button
                               onClick={() => handleDeleteRule(rule.id)}
                               className="p-2 hover:bg-red-900/50 rounded-lg transition-colors"
-                              title="Supprimer"
+                              title={t('common.delete')}
                             >
                               <Trash2 size={14} className="text-red-400" />
                             </button>
@@ -1016,7 +1018,7 @@ export const ParentalControlModal: React.FC<ParentalControlModalProps> = ({
               {!selectedProfileId && (
                 <div className="py-8 text-center text-gray-500">
                   <Users size={32} className="mx-auto mb-2 opacity-50" />
-                  <p>Sélectionnez un profil pour gérer ses règles</p>
+                  <p>{t('modals.parental.selectProfileHint')}</p>
                 </div>
               )}
             </div>

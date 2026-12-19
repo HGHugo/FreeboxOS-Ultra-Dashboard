@@ -23,6 +23,7 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { useDownloadsStore } from '../../stores/downloadsStore';
+import { useTranslation } from '../../i18n';
 import type { DownloadTask } from '../../types';
 import type { DownloadTracker, DownloadPeer, DownloadFile, DownloadBlacklistEntry } from '../../types/api';
 
@@ -61,6 +62,7 @@ interface DownloadDetailsProps {
 }
 
 export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose }) => {
+  const { t } = useTranslation();
   const { getTrackers, getPeers, getFiles, updateFilePriority, getPieces, getBlacklist, emptyBlacklist, getLog } = useDownloadsStore();
 
   const [activeTab, setActiveTab] = useState<TabType>('files');
@@ -133,7 +135,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
 
   // Handle empty blacklist
   const handleEmptyBlacklist = async () => {
-    if (confirm('Vider la blacklist ?')) {
+    if (confirm(t('downloads.details.confirmEmptyBlacklist'))) {
       const success = await emptyBlacklist(task.id);
       if (success) {
         loadData('blacklist');
@@ -196,20 +198,20 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
       <div>
         <div className="flex items-center justify-between mb-4">
           <div className="text-sm text-gray-400">
-            {completedPieces} / {totalPieces} pièces ({Math.round((completedPieces / totalPieces) * 100)}%)
+            {completedPieces} / {totalPieces} ({Math.round((completedPieces / totalPieces) * 100)}%)
           </div>
           <div className="flex items-center gap-4 text-xs">
             <span className="flex items-center gap-1">
               <span className="w-3 h-3 bg-emerald-500 rounded-sm" />
-              Complet
+              {t('downloads.details.piecesDone')}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-3 h-3 bg-blue-500 rounded-sm" />
-              En cours ({downloadingPieces})
+              {t('downloads.details.piecesDownloading', { count: downloadingPieces })}
             </span>
             <span className="flex items-center gap-1">
               <span className="w-3 h-3 bg-gray-600 rounded-sm" />
-              En attente
+              {t('downloads.details.piecesPending')}
             </span>
           </div>
         </div>
@@ -235,12 +237,12 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
   };
 
   const tabs: { key: TabType; label: string; icon: React.ReactNode }[] = [
-    { key: 'files', label: 'Fichiers', icon: <File size={14} /> },
-    { key: 'log', label: 'Journal', icon: <ScrollText size={14} /> },
-    { key: 'trackers', label: 'Traqueurs', icon: <Radio size={14} /> },
-    { key: 'peers', label: 'Pairs', icon: <Users size={14} /> },
-    { key: 'pieces', label: 'Pièces', icon: <Grid3X3 size={14} /> },
-    { key: 'blacklist', label: 'Blacklist', icon: <Ban size={14} /> },
+    { key: 'files', label: t('downloads.details.tabFiles'), icon: <File size={14} /> },
+    { key: 'log', label: t('downloads.details.tabLog'), icon: <ScrollText size={14} /> },
+    { key: 'trackers', label: t('downloads.details.tabTrackers'), icon: <Radio size={14} /> },
+    { key: 'peers', label: t('downloads.details.tabPeers'), icon: <Users size={14} /> },
+    { key: 'pieces', label: t('downloads.details.tabPieces'), icon: <Grid3X3 size={14} /> },
+    { key: 'blacklist', label: t('downloads.details.tabBlacklist'), icon: <Ban size={14} /> },
   ];
 
   return (
@@ -305,12 +307,12 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                               <span>{formatSize(file.rx)} / {formatSize(file.size)}</span>
                               {file.status === 'done' && (
                                 <span className="text-emerald-400 flex items-center gap-1">
-                                  <Check size={10} /> Terminé
+                                  <Check size={10} /> {t('downloads.details.done')}
                                 </span>
                               )}
                               {file.status === 'error' && (
                                 <span className="text-red-400 flex items-center gap-1">
-                                  <AlertCircle size={10} /> Erreur
+                                  <AlertCircle size={10} /> {t('downloads.details.error')}
                                 </span>
                               )}
                             </div>
@@ -321,10 +323,10 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                               onChange={(e) => handlePriorityChange(file.id, e.target.value)}
                               className="appearance-none bg-[#0a0a0a] border border-gray-700 rounded px-2 py-1 pr-6 text-xs text-gray-300 focus:outline-none focus:border-blue-500"
                             >
-                              <option value="no_dl">Ne pas télécharger</option>
-                              <option value="low">Basse</option>
-                              <option value="normal">Normale</option>
-                              <option value="high">Haute</option>
+                              <option value="no_dl">{t('downloads.details.priorityNoDl')}</option>
+                              <option value="low">{t('downloads.details.priorityLow')}</option>
+                              <option value="normal">{t('downloads.details.priorityNormal')}</option>
+                              <option value="high">{t('downloads.details.priorityHigh')}</option>
                             </select>
                             <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
                           </div>
@@ -341,7 +343,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                     );
                   })
                 ) : (
-                  <p className="text-center text-gray-500 py-4">Aucun fichier</p>
+                  <p className="text-center text-gray-500 py-4">{t('downloads.details.noFiles')}</p>
                 )}
               </div>
             )}
@@ -354,7 +356,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                     {log}
                   </pre>
                 ) : (
-                  <p className="text-center text-gray-500 py-4">Aucun log disponible</p>
+                  <p className="text-center text-gray-500 py-4">{t('downloads.details.noLog')}</p>
                 )}
               </div>
             )}
@@ -371,19 +373,19 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                           <p className="text-xs text-white font-mono truncate">{tracker.announce}</p>
                           <div className="flex items-center gap-3 mt-1 text-xs text-gray-500">
                             <span className={getTrackerStatusColor(tracker.status)}>
-                              {tracker.status === 'announced' ? 'Annoncé' :
-                               tracker.status === 'announcing' ? 'Annonce...' :
-                               tracker.status === 'announce_failed' ? 'Échec' : 'Non annoncé'}
+                              {tracker.status === 'announced' ? t('downloads.details.announced') :
+                               tracker.status === 'announcing' ? t('downloads.details.announcing') :
+                               tracker.status === 'announce_failed' ? t('downloads.details.failed') : t('downloads.details.notAnnounced')}
                             </span>
                             <span>Seeds: {tracker.nseeders}</span>
                             <span>Leechers: {tracker.nleechers}</span>
                             {tracker.reannounce_in > 0 && (
-                              <span>Réannonce dans {Math.floor(tracker.reannounce_in / 60)}min</span>
+                              <span>{t('downloads.details.reannounceIn', { min: Math.floor(tracker.reannounce_in / 60) })}</span>
                             )}
                           </div>
                         </div>
                         {!tracker.is_enabled && (
-                          <span className="text-xs text-gray-500">Désactivé</span>
+                          <span className="text-xs text-gray-500">{t('common.disabled')}</span>
                         )}
                         {tracker.is_backup && (
                           <span className="text-xs text-amber-400">Backup</span>
@@ -392,7 +394,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                     </div>
                   ))
                 ) : (
-                  <p className="text-center text-gray-500 py-4">Aucun traqueur</p>
+                  <p className="text-center text-gray-500 py-4">{t('downloads.details.noTrackers')}</p>
                 )}
               </div>
             )}
@@ -401,7 +403,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
             {activeTab === 'peers' && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs text-gray-400">{peers.length} pair(s) connecté(s)</span>
+                  <span className="text-xs text-gray-400">{t('downloads.details.peersConnected', { count: peers.length })}</span>
                   <button
                     onClick={() => loadData('peers')}
                     className="p-1 text-gray-400 hover:text-white transition-colors"
@@ -437,9 +439,9 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                       </div>
                       <div className="flex items-center gap-2 mt-2 text-xs text-gray-500">
                         <span className={getPeerStateColor(peer.state)}>
-                          {peer.state === 'ready' ? 'Connecté' :
+                          {peer.state === 'ready' ? t('downloads.details.peerConnected') :
                            peer.state === 'handshaking' ? 'Handshake...' :
-                           peer.state === 'connecting' ? 'Connexion...' : 'Déconnecté'}
+                           peer.state === 'connecting' ? t('login.connecting') : t('downloads.details.peerDisconnected')}
                         </span>
                         <span>via {peer.origin}</span>
                         <span>{peer.protocol}</span>
@@ -447,7 +449,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                     </div>
                   ))
                 ) : (
-                  <p className="text-center text-gray-500 py-4">Aucun pair connecté</p>
+                  <p className="text-center text-gray-500 py-4">{t('downloads.details.noPeers')}</p>
                 )}
               </div>
             )}
@@ -455,7 +457,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
             {/* Pieces Tab */}
             {activeTab === 'pieces' && (
               pieces ? renderPieces() : (
-                <p className="text-center text-gray-500 py-4">Aucune information sur les pièces</p>
+                <p className="text-center text-gray-500 py-4">{t('downloads.details.noPieces')}</p>
               )
             )}
 
@@ -464,13 +466,13 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
               <div className="space-y-2">
                 {blacklist.length > 0 && (
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-gray-400">{blacklist.length} entrée(s)</span>
+                    <span className="text-xs text-gray-400">{t('downloads.details.entriesCount', { count: blacklist.length })}</span>
                     <button
                       onClick={handleEmptyBlacklist}
                       className="flex items-center gap-1 px-2 py-1 text-xs text-red-400 hover:bg-red-900/20 rounded transition-colors"
                     >
                       <Trash2 size={12} />
-                      Vider
+                      {t('downloads.details.empty')}
                     </button>
                   </div>
                 )}
@@ -484,7 +486,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                         </div>
                         <div className="text-right">
                           <p className="text-xs text-gray-400">
-                            Expire dans {Math.floor(entry.expire / 60)}min
+                            {t('downloads.details.expiresIn', { min: Math.floor(entry.expire / 60) })}
                           </p>
                           {entry.global && (
                             <span className="text-xs text-amber-400">Global</span>
@@ -494,7 +496,7 @@ export const DownloadDetails: React.FC<DownloadDetailsProps> = ({ task, onClose 
                     </div>
                   ))
                 ) : (
-                  <p className="text-center text-gray-500 py-4">Blacklist vide</p>
+                  <p className="text-center text-gray-500 py-4">{t('downloads.details.blacklistEmpty')}</p>
                 )}
               </div>
             )}

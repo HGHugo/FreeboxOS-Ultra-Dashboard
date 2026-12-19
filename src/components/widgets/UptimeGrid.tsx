@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { Clock, RefreshCw, HelpCircle } from 'lucide-react';
 import { useUptimeStore } from '../../stores';
+import { useTranslation, t as tGlobal } from '../../i18n';
 
 interface UptimeGridProps {
   uptimeSeconds?: number;
@@ -13,7 +14,7 @@ const formatUptime = (seconds: number): string => {
   const minutes = Math.floor((seconds % 3600) / 60);
 
   if (days > 0) {
-    return `${days}j ${hours}h ${minutes}m`;
+    return `${days}${tGlobal('common.daysShort')} ${hours}h ${minutes}m`;
   } else if (hours > 0) {
     return `${hours}h ${minutes}m`;
   } else {
@@ -22,9 +23,9 @@ const formatUptime = (seconds: number): string => {
 };
 
 // Format date for tooltip
-const formatDate = (dateStr: string): string => {
+const formatDate = (dateStr: string, locale: string): string => {
   const date = new Date(dateStr);
-  return date.toLocaleDateString('fr-FR', {
+  return date.toLocaleDateString(locale, {
     weekday: 'short',
     day: 'numeric',
     month: 'short'
@@ -34,6 +35,7 @@ const formatDate = (dateStr: string): string => {
 export const UptimeGrid: React.FC<UptimeGridProps> = ({
   uptimeSeconds
 }) => {
+  const { t, locale } = useTranslation();
   const { recordUptime, getHistoryForDisplay } = useUptimeStore();
 
   // Record uptime when it changes
@@ -66,7 +68,7 @@ export const UptimeGrid: React.FC<UptimeGridProps> = ({
   if (uptimeSeconds === undefined) {
     return (
       <div className="text-center py-4 text-gray-500">
-        Données non disponibles
+        {t('widgets.uptime.unavailable')}
       </div>
     );
   }
@@ -80,12 +82,12 @@ export const UptimeGrid: React.FC<UptimeGridProps> = ({
         <div className="flex items-center gap-3">
           <span className="text-3xl font-bold text-gray-200">{uptimePercentage}%</span>
           {daysWithData < 30 && (
-            <span className="text-xs text-gray-500">({daysWithData}j de données)</span>
+            <span className="text-xs text-gray-500">{t('widgets.uptime.daysOfData', { days: daysWithData })}</span>
           )}
         </div>
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="text-xs text-emerald-400">Opérationnel</span>
+          <span className="text-xs text-emerald-400">{t('widgets.uptime.operational')}</span>
         </div>
       </div>
 
@@ -103,11 +105,11 @@ export const UptimeGrid: React.FC<UptimeGridProps> = ({
                 ? 'bg-red-500/80 hover:bg-red-400'
                 : 'bg-gray-700/30 hover:bg-gray-600/50'
             }`}
-            title={`${formatDate(day.date)}: ${
-              day.status === 'up' ? 'Opérationnel' :
-              day.status === 'partial' ? 'Redémarrage détecté' :
-              day.status === 'down' ? 'Hors ligne' :
-              'Pas de données'
+            title={`${formatDate(day.date, locale)}: ${
+              day.status === 'up' ? t('widgets.uptime.operational') :
+              day.status === 'partial' ? t('widgets.uptime.rebootDetected') :
+              day.status === 'down' ? t('widgets.uptime.offline') :
+              t('widgets.uptime.noData')
             }`}
           >
             {day.status === 'partial' && (
@@ -122,29 +124,29 @@ export const UptimeGrid: React.FC<UptimeGridProps> = ({
 
       {/* Labels */}
       <div className="flex justify-between text-[10px] text-gray-500 font-mono mt-1">
-        <span>30 jours</span>
-        <span>Aujourd'hui</span>
+        <span>{t('widgets.uptime.days30')}</span>
+        <span>{t('widgets.uptime.today')}</span>
       </div>
 
       {/* Current uptime */}
       <div className="flex items-center justify-center gap-2 mt-2 py-2 bg-[#1a1a1a] rounded-lg">
         <Clock size={14} className="text-emerald-500" />
-        <span className="text-sm text-gray-300">Uptime actuel: <span className="font-semibold text-white">{uptimeFormatted}</span></span>
+        <span className="text-sm text-gray-300">{t('widgets.uptime.current')} <span className="font-semibold text-white">{uptimeFormatted}</span></span>
       </div>
 
       {/* Legend */}
       <div className="flex items-center justify-center gap-4 text-[10px] text-gray-500 mt-1">
         <div className="flex items-center gap-1">
           <div className="w-3 h-3 rounded bg-emerald-500/80" />
-          <span>OK</span>
+          <span>{t('common.ok')}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-3 rounded bg-orange-500/80" />
-          <span>Reboot</span>
+          <span>{t('widgets.uptime.legendReboot')}</span>
         </div>
         <div className="flex items-center gap-1">
           <div className="w-3 h-3 rounded bg-gray-700/30" />
-          <span>Inconnu</span>
+          <span>{t('widgets.uptime.legendUnknown')}</span>
         </div>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { getLocale, t } from '../i18n';
+
 // Color palette (from Figma)
 export const COLORS = {
   // Backgrounds
@@ -207,7 +209,7 @@ export const formatDuration = (seconds: number): string => {
 export const formatUptime = (seconds: number): string => {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
-  if (days > 0) return `${days}j ${hours}h`;
+  if (days > 0) return `${days}${t('common.daysShort')} ${hours}h`;
   return `${hours}h`;
 };
 
@@ -221,7 +223,7 @@ export const formatPercent = (value: number, decimals = 0): string => {
 
 export const formatDate = (timestamp: number | string): string => {
   const date = new Date(typeof timestamp === 'number' ? timestamp * 1000 : timestamp);
-  return date.toLocaleDateString('fr-FR', {
+  return date.toLocaleDateString(getLocale(), {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
@@ -230,7 +232,7 @@ export const formatDate = (timestamp: number | string): string => {
 
 export const formatTime = (timestamp: number | string): string => {
   const date = new Date(typeof timestamp === 'number' ? timestamp * 1000 : timestamp);
-  return date.toLocaleTimeString('fr-FR', {
+  return date.toLocaleTimeString(getLocale(), {
     hour: '2-digit',
     minute: '2-digit'
   });

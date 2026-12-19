@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, RefreshCw, Info, Wifi, Zap, Clock } from 'lucide-re
 import { SparkLine } from './SparkLine';
 import { Tooltip } from '../ui/Tooltip';
 import { api } from '../../api/client';
+import { useTranslation } from '../../i18n';
 
 interface BandwidthInfo {
   downloadMax: number; // Gbps
@@ -21,6 +22,7 @@ interface PingResult {
 }
 
 export const SpeedtestWidget: React.FC = () => {
+  const { t, locale } = useTranslation();
   const [bandwidthInfo, setBandwidthInfo] = useState<BandwidthInfo | null>(null);
   const [pingResult, setPingResult] = useState<PingResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -111,7 +113,7 @@ export const SpeedtestWidget: React.FC = () => {
           onClick={fetchAllData}
           disabled={isLoading}
           className="p-1.5 hover:bg-gray-800 rounded-lg transition-colors disabled:opacity-50"
-          title="Actualiser"
+          title={t('common.refresh')}
         >
           <RefreshCw size={14} className={`text-gray-400 ${isLoading ? 'animate-spin' : ''}`} />
         </button>
@@ -121,7 +123,7 @@ export const SpeedtestWidget: React.FC = () => {
       <div className="flex items-center gap-2 px-3 py-2 bg-blue-900/20 border border-blue-800/50 rounded-lg">
         <Info size={14} className="text-blue-400 flex-shrink-0" />
         <span className="text-xs text-blue-400">
-          Débit synchronisé de votre ligne fibre
+          {t('widgets.speedtest.fiberBanner')}
         </span>
       </div>
 
@@ -131,8 +133,8 @@ export const SpeedtestWidget: React.FC = () => {
         <div className="bg-[#151515] flex flex-col p-4 rounded-lg border border-gray-800">
           <div className="flex flex-grow items-center justify-center gap-2 text-xs text-gray-500 mb-2">
             <ArrowDown size={14} className="text-blue-500" />
-            Débit descendant maximal
-            <Tooltip content="Débit théorique maximal">
+            {t('widgets.speedtest.maxDownload')}
+            <Tooltip content={t('widgets.speedtest.maxTheoretical')}>
               <Info size={14} className="text-gray-600 cursor-help" />
             </Tooltip>
           </div>
@@ -146,8 +148,8 @@ export const SpeedtestWidget: React.FC = () => {
         <div className="bg-[#151515] flex flex-col p-4 rounded-lg border border-gray-800">
           <div className="flex flex-grow items-center justify-center gap-2 text-xs text-gray-500 mb-2">
             <ArrowUp size={14} className="text-emerald-500" />
-            Débit montant maximal
-            <Tooltip content="Débit théorique maximal">
+            {t('widgets.speedtest.maxUpload')}
+            <Tooltip content={t('widgets.speedtest.maxTheoretical')}>
               <Info size={14} className="text-gray-600 cursor-help" />
             </Tooltip>
           </div>
@@ -161,14 +163,14 @@ export const SpeedtestWidget: React.FC = () => {
       {/* Network stats */}
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-[#151515] p-3 rounded-lg border border-gray-800 text-center">
-          <div className="text-xs text-gray-500 mb-1">Ping</div>
+          <div className="text-xs text-gray-500 mb-1">{t('widgets.speedtest.ping')}</div>
           <div className="text-lg font-bold text-white">
             {pingResult?.latency != null ? `${pingResult.latency.toFixed(1)}` : '--'}
             <span className="text-xs text-gray-500 ml-1">ms</span>
           </div>
         </div>
         <div className="bg-[#151515] p-3 rounded-lg border border-gray-800 text-center">
-          <div className="text-xs text-gray-500 mb-1">Gigue</div>
+          <div className="text-xs text-gray-500 mb-1">{t('widgets.speedtest.jitter')}</div>
           <div className="text-lg font-bold text-white">
             {pingResult?.jitter != null ? (
               pingResult.jitter === 0 ? (
@@ -183,7 +185,7 @@ export const SpeedtestWidget: React.FC = () => {
           </div>
         </div>
         <div className="bg-[#151515] p-3 rounded-lg border border-gray-800 text-center">
-          <div className="text-xs text-gray-500 mb-1">Perte</div>
+          <div className="text-xs text-gray-500 mb-1">{t('widgets.speedtest.loss')}</div>
           <div className="text-lg font-bold text-white">
             {pingResult?.packetLoss != null ? `${pingResult.packetLoss}` : '--'}
             <span className="text-xs text-gray-500 ml-1">%</span>
@@ -195,12 +197,12 @@ export const SpeedtestWidget: React.FC = () => {
       <div className="flex items-center justify-between text-[10px] text-gray-500 font-mono border-t border-gray-800 pt-2">
         <div className="flex items-center gap-1">
           <Zap size={10} className={bandwidthInfo?.state === 'up' ? 'text-emerald-400' : 'text-red-400'} />
-          {bandwidthInfo?.state === 'up' ? 'Connecté' : bandwidthInfo?.state ?? 'Déconnecté'}
+          {bandwidthInfo?.state === 'up' ? t('app.dashboard.connected') : bandwidthInfo?.state ?? t('app.dashboard.disconnected')}
         </div>
         {lastUpdate && (
           <div className="flex items-center gap-1">
             <Clock size={10} />
-            {lastUpdate.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+            {lastUpdate.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}
           </div>
         )}
       </div>
@@ -228,6 +230,7 @@ export const SpeedtestResultCompact: React.FC<SpeedtestResultCompactProps> = ({
   downloadHistory = [],
   uploadHistory = []
 }) => {
+  const { t } = useTranslation();
   const formatSpeed = (speed: number): string => {
     if (speed >= 1) {
       return `${speed.toFixed(2)} Gbps`;
@@ -239,7 +242,7 @@ export const SpeedtestResultCompact: React.FC<SpeedtestResultCompactProps> = ({
     <div className="p-4 bg-[#0a0a0a] rounded-lg border border-gray-800">
       <div className="flex gap-4">
         <div className="flex-1">
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">Descendant</div>
+          <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">{t('widgets.speedtest.download')}</div>
           <div className="text-lg font-bold text-white flex items-center gap-1">
             {formatSpeed(downloadSpeed)} <ArrowDown size={14} className="text-blue-500" />
           </div>
@@ -249,7 +252,7 @@ export const SpeedtestResultCompact: React.FC<SpeedtestResultCompactProps> = ({
         </div>
         <div className="w-[1px] bg-gray-800" />
         <div className="flex-1">
-          <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">Montant</div>
+          <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">{t('widgets.speedtest.upload')}</div>
           <div className="text-lg font-bold text-white flex items-center gap-1">
             {formatSpeed(uploadSpeed)} <ArrowUp size={14} className="text-blue-500" />
           </div>
@@ -259,9 +262,9 @@ export const SpeedtestResultCompact: React.FC<SpeedtestResultCompactProps> = ({
         </div>
       </div>
       <div className="flex justify-between mt-3 text-[10px] text-gray-500 font-mono">
-        <span>Ping {ping}ms</span>
-        <span>Gigue {jitter}ms</span>
-        <span>Type {type}</span>
+        <span>{t('widgets.speedtest.ping')} {ping}ms</span>
+        <span>{t('widgets.speedtest.jitter')} {jitter}ms</span>
+        <span>{t('widgets.speedtest.type')} {type}</span>
       </div>
     </div>
   );

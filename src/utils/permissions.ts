@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 // Centralized permission messages and labels
 // Maps Freebox API permission keys to user-friendly labels from Freebox UI
 
@@ -18,6 +20,12 @@ export const PERMISSION_LABELS: Record<string, string> = {
   wdo: 'Provisionnement des équipements'
 };
 
+export const getPermissionLabel = (permission: string): string => {
+  const key = `permissions.${permission}`;
+  const translated = t(key);
+  return translated !== key ? translated : (PERMISSION_LABELS[permission] || permission);
+};
+
 // Build the Freebox settings URL for managing app permissions
 export const getFreeboxSettingsUrl = (freeboxUrl: string): string => {
   // Extract hostname from URL (e.g., "https://mafreebox.freebox.fr" -> "mafreebox.freebox.fr")
@@ -30,21 +38,12 @@ export const getFreeboxSettingsUrl = (freeboxUrl: string): string => {
   }
 };
 
-export const getPermissionErrorMessage = (permission: string, freeboxUrl?: string): string => {
-  const label = PERMISSION_LABELS[permission] || permission;
-  const settingsUrl = freeboxUrl ? getFreeboxSettingsUrl(freeboxUrl) : null;
-
-  const baseMessage = `Le droit d'accès "${label}" est requis.`;
-  const instructions = 'Ajoutez-le dans "Paramètres de la Freebox > Gestion des accès > Applications > Freebox Dashboard"';
-
-  if (settingsUrl) {
-    return `${baseMessage} ${instructions}`;
-  }
-
-  return `${baseMessage} ${instructions}`;
+export const getPermissionErrorMessage = (permission: string, _freeboxUrl?: string): string => {
+  const label = getPermissionLabel(permission);
+  return t('permissions.errorMessage', { label });
 };
 
 export const getPermissionShortError = (permission: string): string => {
-  const label = PERMISSION_LABELS[permission] || permission;
-  return `Permission "${label}" requise`;
+  const label = getPermissionLabel(permission);
+  return t('permissions.shortError', { label });
 };

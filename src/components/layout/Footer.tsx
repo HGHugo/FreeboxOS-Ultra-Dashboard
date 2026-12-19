@@ -12,6 +12,7 @@ import {
   Network
 } from 'lucide-react';
 import { useCapabilitiesStore } from '../../stores/capabilitiesStore';
+import { useTranslation } from '../../i18n';
 
 export type PageType = 'dashboard' | 'network' | 'tv' | 'phone' | 'files' | 'vms' | 'analytics' | 'settings';
 
@@ -23,15 +24,15 @@ interface FooterProps {
 }
 
 // Internal pages (handled within the dashboard)
-const allTabs: { id: PageType; label: string; icon: React.ElementType }[] = [
-  { id: 'dashboard', label: 'Accueil', icon: Home },
-  { id: 'network', label: 'Réseau', icon: Network },
-  { id: 'tv', label: 'Télévision', icon: Tv },
-  { id: 'phone', label: 'Téléphone', icon: Phone },
-  { id: 'files', label: 'Fichiers', icon: Folder },
-  { id: 'vms', label: 'VMs', icon: Server },
-  { id: 'analytics', label: 'Analytique', icon: BarChart2 },
-  { id: 'settings', label: 'Paramètres', icon: Settings }
+const allTabs: { id: PageType; labelKey: string; icon: React.ElementType }[] = [
+  { id: 'dashboard', labelKey: 'footer.dashboard', icon: Home },
+  { id: 'network', labelKey: 'footer.network', icon: Network },
+  { id: 'tv', labelKey: 'footer.tv', icon: Tv },
+  { id: 'phone', labelKey: 'footer.phone', icon: Phone },
+  { id: 'files', labelKey: 'footer.files', icon: Folder },
+  { id: 'vms', labelKey: 'footer.vms', icon: Server },
+  { id: 'analytics', labelKey: 'footer.analytics', icon: BarChart2 },
+  { id: 'settings', labelKey: 'footer.settings', icon: Settings }
 ];
 
 export const Footer: React.FC<FooterProps> = ({
@@ -40,6 +41,7 @@ export const Footer: React.FC<FooterProps> = ({
   onReboot,
   onLogout
 }) => {
+  const { t } = useTranslation();
   const { capabilities } = useCapabilitiesStore();
 
   // Filter tabs based on capabilities
@@ -79,7 +81,7 @@ export const Footer: React.FC<FooterProps> = ({
                 }`}
               >
                 <Icon size={18} />
-                <span className="text-sm font-medium whitespace-nowrap">{tab.label}</span>
+                <span className="text-sm font-medium whitespace-nowrap">{t(tab.labelKey)}</span>
               </button>
             );
           })}
@@ -92,14 +94,14 @@ export const Footer: React.FC<FooterProps> = ({
             className="flex items-center gap-2 px-4 py-2 bg-[#1a1a1a] hover:bg-red-900/20 text-gray-300 hover:text-red-400 rounded-lg border border-gray-700 transition-colors"
           >
             <Power size={18} />
-            <span className="hidden sm:inline text-sm font-medium">Reboot</span>
+            <span className="hidden sm:inline text-sm font-medium">{t('footer.reboot')}</span>
           </button>
           <button
             onClick={onLogout}
             className="flex items-center gap-2 px-4 py-2 bg-[#1a1a1a] hover:bg-gray-800 text-gray-300 rounded-lg border border-gray-700 transition-colors"
           >
             <LogOut size={18} />
-            <span className="hidden sm:inline text-sm font-medium">Déconnexion</span>
+            <span className="hidden sm:inline text-sm font-medium">{t('footer.logout')}</span>
           </button>
         </div>
       </div>

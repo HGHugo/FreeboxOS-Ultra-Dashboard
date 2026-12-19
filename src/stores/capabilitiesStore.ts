@@ -6,7 +6,7 @@ import { persist } from 'zustand/middleware';
 import { api } from '../api/client';
 
 // Types matching backend
-export type FreeboxModel = 'ultra' | 'delta' | 'pop' | 'revolution' | 'unknown';
+export type FreeboxModel = 'ultra' | 'delta' | 'pop' | 'iliadbox' | 'revolution' | 'unknown';
 export type VmSupport = 'full' | 'limited' | 'none';
 // @deprecated All Freebox models now use 'legacy' temperature fields (temp_cpum, temp_sw, temp_cpub)
 export type TemperatureType = 'legacy';

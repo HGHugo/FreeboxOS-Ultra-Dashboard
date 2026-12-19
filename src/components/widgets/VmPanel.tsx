@@ -2,6 +2,7 @@ import React from 'react';
 import { Monitor, Terminal, Cpu, MemoryStick, HardDrive } from 'lucide-react';
 import { Toggle } from '../ui/Toggle';
 import { Badge } from '../ui/Badge';
+import { useTranslation } from '../../i18n';
 import type { VM } from '../../types';
 
 interface VmPanelProps {
@@ -10,7 +11,9 @@ interface VmPanelProps {
   onConsole?: (id: string) => void;
 }
 
-export const VmPanel: React.FC<VmPanelProps> = ({ vms, onToggle, onConsole }) => (
+export const VmPanel: React.FC<VmPanelProps> = ({ vms, onToggle, onConsole }) => {
+  const { t } = useTranslation();
+  return (
   <div className="space-y-4">
     {vms.map((vm) => (
       <div key={vm.id} className="bg-[#1a1a1a] rounded-lg p-4 border border-gray-700/50">
@@ -21,7 +24,7 @@ export const VmPanel: React.FC<VmPanelProps> = ({ vms, onToggle, onConsole }) =>
           </div>
           <div className="flex items-center gap-2">
             <Badge variant={vm.status === 'running' ? 'success' : vm.status === 'starting' || vm.status === 'stopping' ? 'warning' : 'error'}>
-              {vm.status === 'running' ? 'Active' : vm.status === 'starting' ? 'Démarrage...' : vm.status === 'stopping' ? 'Arrêt...' : 'Arrêtée'}
+              {vm.status === 'running' ? t('widgets.vm.active') : vm.status === 'starting' ? t('widgets.vm.starting') : vm.status === 'stopping' ? t('widgets.vm.stopping') : t('widgets.vm.stopped')}
             </Badge>
             <Toggle
               checked={vm.status === 'running'}
@@ -38,7 +41,7 @@ export const VmPanel: React.FC<VmPanelProps> = ({ vms, onToggle, onConsole }) =>
             onClick={() => onConsole?.(vm.id)}
             className="flex items-center gap-1 text-blue-400 hover:text-blue-300 transition-colors"
           >
-            <Terminal size={12} /> Console
+            <Terminal size={12} /> {t('widgets.vm.console')}
           </button>
         </div>
 
@@ -50,16 +53,17 @@ export const VmPanel: React.FC<VmPanelProps> = ({ vms, onToggle, onConsole }) =>
           </div>
           <div className="flex items-center gap-1.5">
             <MemoryStick size={14} className="text-emerald-400" />
-            <span className="text-gray-400">{Math.round(vm.ramTotal * 10) / 10} Go</span>
+            <span className="text-gray-400">{Math.round(vm.ramTotal * 10) / 10} {t('widgets.vm.gb')}</span>
           </div>
           {vm.diskTotal > 0 && (
             <div className="flex items-center gap-1.5">
               <HardDrive size={14} className="text-cyan-400" />
-              <span className="text-gray-400">{Math.round(vm.diskTotal)} Go</span>
+              <span className="text-gray-400">{Math.round(vm.diskTotal)} {t('widgets.vm.gb')}</span>
             </div>
           )}
         </div>
       </div>
     ))}
   </div>
-);
+  );
+};

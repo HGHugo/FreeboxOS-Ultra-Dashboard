@@ -29,6 +29,7 @@ import {
 import { startPermissionsRefresh, stopPermissionsRefresh } from './stores/authStore';
 import { useCapabilitiesStore } from './stores/capabilitiesStore';
 import { POLLING_INTERVALS, formatSpeed } from './utils/constants';
+import { useTranslation } from './i18n';
 import {
   MoreHorizontal,
   Calendar,
@@ -45,6 +46,7 @@ import {
 } from 'lucide-react';
 
 const App: React.FC = () => {
+  const { t, language } = useTranslation();
   // Auth state
   const { isLoggedIn, isLoading: authLoading, checkAuth, logout } = useAuthStore();
 
@@ -85,6 +87,13 @@ const App: React.FC = () => {
   useEffect(() => {
     checkAuth();
   }, [checkAuth]);
+
+  // Refresh localized history messages when language changes
+  useEffect(() => {
+    if (isLoggedIn) {
+      fetchHistory();
+    }
+  }, [language, isLoggedIn, fetchHistory]);
 
   // Start/stop periodic permissions refresh based on login state
   useEffect(() => {
@@ -183,7 +192,7 @@ const App: React.FC = () => {
   });
 
   const handleReboot = async () => {
-    if (confirm('Voulez-vous vraiment redémarrer la Freebox ?')) {
+    if (confirm(t('app.confirmReboot'))) {
       await reboot();
     }
   };
@@ -341,10 +350,10 @@ const App: React.FC = () => {
           {/* Column 1 - État de la Freebox */}
           <div className="flex flex-col gap-6">
             <Card
-              title="État de la Freebox"
+              title={t('dashboard.freeboxState')}
               actions={
                 <ActionButton
-                  label="Voir plus"
+                  label={t('dashboard.seeMore')}
                   icon={MoreHorizontal}
                   onClick={() => setIsTrafficModalOpen(true)}
                 />
@@ -355,7 +364,7 @@ const App: React.FC = () => {
                   data={networkHistory}
                   dataKey="download"
                   color="#3b82f6"
-                  title="Descendant en temps réel"
+                  title={t('dashboard.realtimeDownload')}
                   currentValue={currentDownload.split(' ')[0]}
                   unit={currentDownload.split(' ')[1] || 'kb/s'}
                   trend="down"
@@ -364,7 +373,7 @@ const App: React.FC = () => {
                   data={networkHistory}
                   dataKey="upload"
                   color="#10b981"
-                  title="Montant en temps réel"
+                  title={t('dashboard.realtimeUpload')}
                   currentValue={currentUpload.split(' ')[0]}
                   unit={currentUpload.split(' ')[1] || 'kb/s'}
                   trend="up"
@@ -372,7 +381,7 @@ const App: React.FC = () => {
               </div>
             </Card>
 
-            <Card title="Test de débits">
+            <Card title={t('dashboard.speedtestTitle')}>
               <SpeedtestWidget
                 downloadSpeed={undefined}
                 uploadSpeed={undefined}
@@ -382,16 +391,15 @@ const App: React.FC = () => {
                 uploadHistory={[]}
               />
               <p className="text-xs text-gray-500 mt-2 text-center">
-                L'API Freebox ne permet pas de lancer des tests de débit via l'API.
-                Utilisez l'interface Freebox OS pour effectuer un test.
+                {t('dashboard.speedtestApiNote')}
               </p>
             </Card>
 
             <Card
-              title="Uptime"
+              title={t('dashboard.uptime')}
               actions={
                 <button className="text-xs bg-[#1a1a1a] border border-gray-700 px-2 py-1 rounded flex items-center gap-1 text-gray-400">
-                  <Calendar size={12} /> 30J
+                  <Calendar size={12} /> {t('dashboard.period30d')}
                 </button>
               }
             >
@@ -401,7 +409,7 @@ const App: React.FC = () => {
                 />
               ) : (
                 <div className="text-center text-gray-500 py-4">
-                  Chargement...
+                  {t('common.loading')}
                 </div>
               )}
             </Card>
@@ -410,28 +418,28 @@ const App: React.FC = () => {
           {/* Column 2 - WiFi & Local */}
           <div className="flex flex-col gap-6">
             <Card
-              title="Wifi"
+              title={t('dashboard.wifiTitle')}
               actions={
                 <div className="flex flex-wrap gap-1 sm:gap-2">
-                  <ActionButton label="Filtrage" icon={Sliders} onClick={() => { setWifiModalTab('filter'); setIsWifiModalOpen(true); }} />
-                  <ActionButton label="Planif." icon={Calendar} onClick={() => { setWifiModalTab('planning'); setIsWifiModalOpen(true); }} />
+                  <ActionButton label={t('dashboard.wifiFilter')} icon={Sliders} onClick={() => { setWifiModalTab('filter'); setIsWifiModalOpen(true); }} />
+                  <ActionButton label={t('dashboard.wifiPlanning')} icon={Calendar} onClick={() => { setWifiModalTab('planning'); setIsWifiModalOpen(true); }} />
                   <ActionButton label="WPS" icon={WifiIcon} onClick={() => { setWifiModalTab('wps'); setIsWifiModalOpen(true); }} />
                 </div>
               }
             >
               {wifiLoading ? (
-                <div className="text-center text-gray-500 py-4">Chargement...</div>
+                <div className="text-center text-gray-500 py-4">{t('common.loading')}</div>
               ) : wifiNetworks.length > 0 ? (
                 <WifiPanel networks={wifiNetworks} onToggle={handleWifiToggle} />
               ) : (
                 <div className="text-center text-gray-500 py-4">
-                  Aucun réseau WiFi configuré
+                  {t('dashboard.wifiNone')}
                 </div>
               )}
             </Card>
 
             <Card
-              title="Local"
+              title={t('dashboard.localTitle')}
               actions={
                 <div className="flex gap-2">
                   <button
@@ -442,7 +450,7 @@ const App: React.FC = () => {
                         : 'bg-[#1a1a1a] border-gray-700 text-gray-400 hover:bg-[#252525]'
                     }`}
                   >
-                    <Filter size={12} /> Actifs
+                    <Filter size={12} /> {t('dashboard.filterActive')}
                   </button>
                   <button
                     onClick={() => setDeviceFilter(deviceFilter === 'inactive' ? 'all' : 'inactive')}
@@ -452,7 +460,7 @@ const App: React.FC = () => {
                         : 'bg-[#1a1a1a] border-gray-700 text-gray-400 hover:bg-[#252525]'
                     }`}
                   >
-                    <Filter size={12} /> Hors-ligne
+                    <Filter size={12} /> {t('dashboard.filterOffline')}
                   </button>
                 </div>
               }
@@ -464,7 +472,7 @@ const App: React.FC = () => {
                   onClick={() => setShowAllDevices(true)}
                   className="w-full mt-2 py-2 text-xs text-blue-400 hover:text-blue-300 transition-colors"
                 >
-                  Afficher tous les appareils ({filteredDevices.length})
+                  {t('dashboard.showAllDevices', { count: filteredDevices.length })}
                 </button>
               )}
               {showAllDevices && filteredDevices.length > 10 && (
@@ -472,7 +480,7 @@ const App: React.FC = () => {
                   onClick={() => setShowAllDevices(false)}
                   className="w-full mt-2 py-2 text-xs text-gray-400 hover:text-gray-300 transition-colors"
                 >
-                  Réduire la liste
+                  {t('dashboard.collapseList')}
                 </button>
               )}
             </Card>
@@ -481,30 +489,30 @@ const App: React.FC = () => {
           {/* Column 3 - VMs & Fichiers */}
           <div className="flex flex-col gap-6">
             <Card
-              title={hasLimitedVmSupport() ? `VMs (max ${getMaxVms()})` : "VMs"}
-              actions={supportsVm() && hasDisk && !vmError ? <ActionButton label="Créer" icon={Plus} onClick={() => setIsCreateVmModalOpen(true)} /> : undefined}
+              title={hasLimitedVmSupport() ? t('dashboard.vmsTitleMax', { max: getMaxVms() }) : t('dashboard.vmsTitle')}
+              actions={supportsVm() && hasDisk && !vmError ? <ActionButton label={t('common.create')} icon={Plus} onClick={() => setIsCreateVmModalOpen(true)} /> : undefined}
             >
               {!supportsVm() ? (
                 <UnsupportedFeature
-                  feature="Machines Virtuelles"
+                  feature={t('dashboard.vmsFeatureName')}
                   featureType="vm"
                 />
               ) : !hasDisk ? (
                 <div className="text-center py-8">
                   <Server size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucun disque détecté</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.noDisk')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Connectez un disque dur pour utiliser les VMs
+                    {t('dashboard.noDiskVmHint')}
                   </p>
                 </div>
               ) : vmLoading ? (
-                <div className="text-center text-gray-500 py-4">Chargement...</div>
+                <div className="text-center text-gray-500 py-4">{t('common.loading')}</div>
               ) : vmError ? (
                 <div className="text-center py-8">
                   <Server size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">VMs non disponibles</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.vmsUnavailable')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Cette fonctionnalité n'est pas supportée sur votre modèle
+                    {t('dashboard.vmsUnsupportedHint')}
                   </p>
                 </div>
               ) : vms.length > 0 ? (
@@ -512,16 +520,16 @@ const App: React.FC = () => {
               ) : (
                 <div className="text-center py-8">
                   <Server size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucune VM configurée</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.noVm')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Créez une VM pour commencer
+                    {t('dashboard.noVmHint')}
                   </p>
                 </div>
               )}
             </Card>
 
             <Card
-              title="Téléchargements"
+              title={t('dashboard.downloadsTitle')}
               onTitleClick={() => {
                 setFilesPageInitialTab('downloads');
                 setFilesPageInitialDownloadId(undefined);
@@ -541,7 +549,7 @@ const App: React.FC = () => {
                     }`}
                   >
                     <Filter size={12} />
-                    {downloadFilter === 'all' ? 'Tous' : downloadFilter === 'active' ? 'En cours' : 'Terminés'}
+                    {downloadFilter === 'all' ? t('dashboard.filterAll') : downloadFilter === 'active' ? t('dashboard.filterInProgress') : t('dashboard.filterDone')}
                   </button>
                   <button
                     onClick={() => {
@@ -555,7 +563,7 @@ const App: React.FC = () => {
                     }`}
                   >
                     <ArrowDownWideNarrow size={12} />
-                    {downloadSort === 'recent' ? 'Récent' : downloadSort === 'name' ? 'Nom' : 'Progression'}
+                    {downloadSort === 'recent' ? t('dashboard.sortRecent') : downloadSort === 'name' ? t('dashboard.sortName') : t('dashboard.sortProgress')}
                   </button>
                 </div>
               }
@@ -564,9 +572,9 @@ const App: React.FC = () => {
               {!hasDisk ? (
                 <div className="text-center py-8">
                   <HardDrive size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucun disque détecté</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.noDisk')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Connectez un disque dur pour télécharger des fichiers
+                    {t('dashboard.noDiskDlHint')}
                   </p>
                 </div>
               ) : filteredDownloads.length > 0 ? (
@@ -581,17 +589,17 @@ const App: React.FC = () => {
               ) : downloads.length > 0 ? (
                 <div className="text-center py-8">
                   <Download size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucun téléchargement correspondant</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.noMatchingDownloads')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Modifiez les filtres pour voir plus de résultats
+                    {t('dashboard.adjustFiltersHint')}
                   </p>
                 </div>
               ) : (
                 <div className="text-center py-8">
                   <Download size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucun téléchargement</p>
+                  <p className="text-gray-500 text-sm">{t('widgets.files.empty')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Ajoutez un fichier pour commencer
+                    {t('dashboard.noDownloadsHint')}
                   </p>
                 </div>
               )}
@@ -601,7 +609,7 @@ const App: React.FC = () => {
           {/* Column 4 - Historique */}
           <div className="flex flex-col gap-6">
             <Card
-              title="Historique"
+              title={t('dashboard.historyTitle')}
               actions={
                 <div className="flex gap-2">
                   <button
@@ -616,7 +624,7 @@ const App: React.FC = () => {
                     }`}
                   >
                     <Filter size={12} />
-                    {historyFilter === 'all' ? 'Toutes' : historyFilter === 'connection' ? 'Connexion' : historyFilter === 'calls' ? 'Appels' : 'Notifs'}
+                    {historyFilter === 'all' ? t('dashboard.filterAllEvents') : historyFilter === 'connection' ? t('dashboard.filterConnection') : historyFilter === 'calls' ? t('dashboard.filterCalls') : t('dashboard.filterNotifs')}
                   </button>
                   <button
                     onClick={() => {
@@ -630,30 +638,30 @@ const App: React.FC = () => {
                     }`}
                   >
                     <Clock size={12} />
-                    {historyPeriod === '30d' ? '30J' : historyPeriod === '7d' ? '7J' : '24H'}
+                    {historyPeriod === '30d' ? t('dashboard.period30d') : historyPeriod === '7d' ? t('dashboard.period7d') : t('dashboard.period24h')}
                   </button>
                 </div>
               }
               className="h-full"
             >
               {historyLoading ? (
-                <div className="text-center text-gray-500 py-4">Chargement...</div>
+                <div className="text-center text-gray-500 py-4">{t('common.loading')}</div>
               ) : filteredHistoryLogs.length > 0 ? (
                 <HistoryLog logs={filteredHistoryLogs} />
               ) : historyLogs.length > 0 ? (
                 <div className="text-center py-8">
                   <History size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucun événement correspondant</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.noMatchingEvents')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Modifiez les filtres pour voir plus de résultats
+                    {t('dashboard.adjustFiltersHint')}
                   </p>
                 </div>
               ) : (
                 <div className="text-center py-8">
                   <History size={32} className="mx-auto text-gray-600 mb-2" />
-                  <p className="text-gray-500 text-sm">Aucun événement récent</p>
+                  <p className="text-gray-500 text-sm">{t('dashboard.noRecentEvents')}</p>
                   <p className="text-gray-600 text-xs mt-1">
-                    Les logs de connexion et appels apparaîtront ici
+                    {t('dashboard.eventsHint')}
                   </p>
                 </div>
               )}

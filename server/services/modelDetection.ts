@@ -22,6 +22,7 @@ const MOCK_MODEL_NAMES: Record<FreeboxModel, { name: string; flavor: BoxFlavor }
   ultra: { name: 'Freebox v9 (r1)', flavor: 'full' },
   delta: { name: 'Freebox v8 (Delta)', flavor: 'full' },
   pop: { name: 'Freebox Pop', flavor: 'light' },
+  iliadbox: { name: 'iliadbox (r1)', flavor: 'light' },
   revolution: { name: 'Freebox v6 (Revolution)', flavor: 'full' },
   unknown: { name: 'Freebox', flavor: 'light' }
 };
@@ -109,8 +110,8 @@ class ModelDetectionService {
       });
       console.log(`[ModelDetection] Using model name: "${modelName}"`);
 
-      // Detect model from name
-      const model = detectModelFromName(modelName);
+      // Detect model from name and hardware model identifier
+      const model = detectModelFromName(modelName, versionData.box_model);
 
       // Build capabilities
       this.capabilities = buildCapabilities(model, modelName, boxFlavor);

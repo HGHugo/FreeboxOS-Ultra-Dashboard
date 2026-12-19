@@ -15,6 +15,8 @@ import { StatusBadge } from '../ui/Badge';
 import { formatSpeed, formatTemperature } from '../../utils/constants';
 import { useCapabilitiesStore } from '../../stores/capabilitiesStore';
 import { useFavicon } from '../../hooks/useFavicon';
+import { LanguageSwitcher } from '../ui/LanguageSwitcher';
+import { useTranslation } from '../../i18n';
 import type { SystemInfo, ConnectionStatus, SystemSensor, SystemFan } from '../../types/api';
 
 // Map model to display name
@@ -23,6 +25,7 @@ const getDisplayName = (model: string): string => {
     case 'ultra': return 'Freebox Ultra';
     case 'delta': return 'Freebox Delta';
     case 'pop': return 'Freebox Pop';
+    case 'iliadbox': return 'iliadbox';
     case 'revolution': return 'Freebox Revolution';
     default: return 'Freebox';
   }
@@ -157,6 +160,7 @@ const Tooltip: React.FC<{
 };
 
 export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) => {
+  const { t } = useTranslation();
   // Get capabilities for model name (respects mock mode)
   const { getModel } = useCapabilitiesStore();
 
@@ -188,7 +192,7 @@ export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) 
   // Format for display
   const cpuTemp = cpuAvgTemp != null ? formatTemperature(cpuAvgTemp) : '--';
   const hddTemp = hddAvgTemp != null ? formatTemperature(hddAvgTemp) : '--';
-  const fanDisplay = fanAvgRpm != null ? `${fanAvgRpm} T/min` : '--';
+  const fanDisplay = fanAvgRpm != null ? `${fanAvgRpm} ${t('common.rpm')}` : '--';
   const downloadSpeed = connectionStatus
     ? formatSpeed(connectionStatus.rate_down).replace(' ', '')
     : '--';
@@ -206,6 +210,10 @@ export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) 
 
   // Update page title based on model
   useEffect(() => {
+    if (model === 'iliadbox') {
+      document.title = 'iliadbox OS';
+      return;
+    }
     const modelSuffix = model === 'unknown' ? '' : ` ${model.charAt(0).toUpperCase() + model.slice(1)}`;
     document.title = `Freebox OS${modelSuffix}`;
   }, [model]);
@@ -252,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) 
         </div>
         <Tooltip
           show={showCpuTooltip}
-          title="Températures CPU"
+          title={t('header.cpuTemps')}
           items={cpuSensors}
           color="text-emerald-400"
           unit="°C"
@@ -276,7 +284,7 @@ export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) 
             </div>
             <Tooltip
               show={showHddTooltip}
-              title="Températures Disques"
+              title={t('header.diskTemps')}
               items={hddSensors}
               color="text-blue-400"
               unit="°C"
@@ -300,10 +308,10 @@ export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) 
         </div>
         <Tooltip
           show={showFanTooltip}
-          title="Ventilateurs"
+          title={t('header.fans')}
           items={fans}
           color="text-orange-400"
-          unit=" T/min"
+          unit={` ${t('common.rpm')}`}
           parentRef={fanRef}
         />
 
@@ -329,6 +337,9 @@ export const Header: React.FC<HeaderProps> = ({ systemInfo, connectionStatus }) 
           <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
           <span className="text-sm font-mono text-gray-400">{ipv4} (IPv4)</span>
         </div>
+
+        {/* Language Switcher */}
+        <LanguageSwitcher />
       </div>
     </header>
   );

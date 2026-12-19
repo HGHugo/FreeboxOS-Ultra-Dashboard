@@ -1,3 +1,4 @@
+import { getLocale, useTranslation, t as tGlobal } from '../i18n';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   Folder,
@@ -72,7 +73,7 @@ const formatSize = (bytes: number | undefined | null): string => {
 // Format timestamp
 const formatDate = (timestamp: number): string => {
   const date = new Date(timestamp * 1000);
-  return date.toLocaleDateString('fr-FR', {
+  return date.toLocaleDateString(getLocale(), {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -202,7 +203,7 @@ const FileItem: React.FC<{
                   <Copy size={14} /> Copier
                 </button>
                 <button onClick={() => { onMove(); setShowMenu(false); }} className="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 flex items-center gap-2">
-                  <Move size={14} /> Déplacer
+                  <Move size={14} /> {tGlobal('pages.files.move')}
                 </button>
                 <button onClick={() => { onShare(); setShowMenu(false); }} className="w-full px-3 py-2 text-left text-sm text-purple-400 hover:bg-gray-800 flex items-center gap-2">
                   <Share2 size={14} /> Partager
@@ -217,7 +218,7 @@ const FileItem: React.FC<{
         )}
         {/* Shared indicator */}
         {isShared && !isParentDir && (
-          <div className="absolute top-2 right-8 p-1" title="Partagé">
+          <div className="absolute top-2 right-8 p-1" title={tGlobal('pages.files.shared')}>
             <Link size={14} className="text-purple-400" />
           </div>
         )}
@@ -274,7 +275,7 @@ const FileItem: React.FC<{
       <div className="relative">
         <Icon size={20} className={iconColor} />
         {isShared && !isParentDir && (
-          <div className="absolute -top-1 -right-1 bg-purple-500 rounded-full p-0.5" title="Partagé">
+          <div className="absolute -top-1 -right-1 bg-purple-500 rounded-full p-0.5" title={tGlobal('pages.files.shared')}>
             <Link size={8} className="text-white" />
           </div>
         )}
@@ -283,7 +284,7 @@ const FileItem: React.FC<{
         {file.name}
       </span>
       {isShared && !isParentDir && (
-        <span className="text-xs text-purple-400 hidden sm:block">Partagé</span>
+        <span className="text-xs text-purple-400 hidden sm:block">{tGlobal('pages.files.shared')}</span>
       )}
       {!isParentDir && (
         <span className="text-xs text-gray-500 w-24 text-right">
@@ -325,7 +326,7 @@ const FileItem: React.FC<{
                 <Copy size={14} /> Copier
               </button>
               <button onClick={() => { onMove(); setShowMenu(false); }} className="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 flex items-center gap-2">
-                <Move size={14} /> Déplacer
+                <Move size={14} /> {tGlobal('pages.files.move')}
               </button>
               <button onClick={() => { onShare(); setShowMenu(false); }} className="w-full px-3 py-2 text-left text-sm text-purple-400 hover:bg-gray-800 flex items-center gap-2">
                 <Share2 size={14} /> Partager
@@ -384,7 +385,7 @@ const DownloadItem: React.FC<{
     if (isError) return <span className="text-red-400">Erreur</span>;
     if (isQueued) return <span className="text-gray-400">En attente</span>;
     if (isPaused) return <span className="text-gray-400">En pause</span>;
-    if (isDone) return <span className="text-emerald-400">Terminé</span>;
+    if (isDone) return <span className="text-emerald-400">{tGlobal('downloads.details.done')}</span>;
     if (task.status === 'seeding') return <span className="text-purple-400">Seeding</span>;
     return null;
   };
@@ -444,7 +445,7 @@ const DownloadItem: React.FC<{
             <button
               onClick={onResume}
               className="p-2 text-gray-400 hover:text-emerald-400 hover:bg-emerald-900/20 rounded-lg transition-colors"
-              title="Reprendre"
+              title={tGlobal('pages.files.resume')}
             >
               <Play size={16} />
             </button>
@@ -453,7 +454,7 @@ const DownloadItem: React.FC<{
             <button
               onClick={onRetry}
               className="p-2 text-gray-400 hover:text-amber-400 hover:bg-amber-900/20 rounded-lg transition-colors"
-              title="Réessayer"
+              title={tGlobal('common.retry')}
             >
               <RotateCcw size={16} />
             </button>
@@ -461,7 +462,7 @@ const DownloadItem: React.FC<{
           <button
             onClick={onDelete}
             className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-900/20 rounded-lg transition-colors"
-            title="Supprimer"
+            title={tGlobal('common.delete')}
           >
             <X size={16} />
           </button>
@@ -488,6 +489,7 @@ interface FilesPageProps {
 }
 
 export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initialDownloadId }) => {
+  useTranslation();
   const {
     files,
     currentPath,
@@ -729,13 +731,13 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
   // Handle create folder
   const handleCreateFolder = async () => {
     if (newFolderName.trim()) {
-      const toastId = addToast('loading', 'Création du dossier...');
+      const toastId = addToast('loading', tGlobal('pages.files.creatingFolder'));
       const success = await createDirectory(newFolderName.trim());
       removeToast(toastId);
       if (success) {
         addToast('success', `Dossier "${newFolderName.trim()}" créé`);
       } else {
-        addToast('error', 'Erreur lors de la création du dossier');
+        addToast('error', tGlobal('pages.files.createFolderError'));
       }
       setNewFolderName('');
       setShowNewFolderModal(false);
@@ -745,7 +747,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
   // Handle add download
   const handleAddDownload = async () => {
     setIsAddingDownload(true);
-    const toastId = addToast('loading', 'Ajout du téléchargement...');
+    const toastId = addToast('loading', tGlobal('pages.files.addingDownload'));
     let success = false;
 
     try {
@@ -775,12 +777,12 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
     setIsAddingDownload(false);
 
     if (success) {
-      addToast('success', 'Téléchargement ajouté');
+      addToast('success', tGlobal('pages.files.downloadAdded'));
       setDownloadUrl('');
       setTorrentFile(null);
       setShowAddDownloadModal(false);
     } else {
-      addToast('error', 'Erreur lors de l\'ajout du téléchargement');
+      addToast('error', tGlobal('pages.files.addDownloadError'));
     }
   };
 
@@ -795,10 +797,10 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
 
   // Handle retry download (restart a failed download)
   const handleRetryDownload = async (id: string) => {
-    const toastId = addToast('loading', 'Relance du téléchargement...');
+    const toastId = addToast('loading', tGlobal('pages.files.restartingDownload'));
     await resumeDownload(id);
     removeToast(toastId);
-    addToast('success', 'Téléchargement relancé');
+    addToast('success', tGlobal('pages.files.downloadRestarted'));
   };
 
   // Handle delete selected
@@ -880,7 +882,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
       if (success) {
         addToast('success', `${count} élément(s) déplacé(s) vers ${dest}`);
       } else {
-        addToast('error', 'Erreur lors du déplacement');
+        addToast('error', tGlobal('pages.files.moveError'));
       }
     }
   };
@@ -1014,7 +1016,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                 </div>
                 <div>
                   <h1 className="text-xl font-bold text-white">Fichiers</h1>
-                  <p className="text-sm text-gray-500">Explorateur & Téléchargements</p>
+                  <p className="text-sm text-gray-500">{tGlobal('pages.files.subtitle')}</p>
                 </div>
               </div>
             </div>
@@ -1024,7 +1026,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               <div className="hidden md:flex items-center gap-3 bg-[#1a1a1a] px-4 py-2 rounded-lg">
                 <HardDrive size={16} className="text-gray-400" />
                 <div>
-                  <div className="text-xs text-gray-500">Espace utilisé</div>
+                  <div className="text-xs text-gray-500">{tGlobal('pages.files.usedSpace')}</div>
                   <div className="text-sm text-white">
                     {formatSize(usedStorage)} / {formatSize(totalStorage)}
                   </div>
@@ -1073,7 +1075,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             >
               <span className="flex items-center gap-2">
                 <Download size={16} />
-                Téléchargements ({downloads.length})
+                {tGlobal('pages.files.tabDownloads', { count: downloads.length })}
                 {activeDownloads > 0 && (
                   <span className="px-1.5 py-0.5 text-[10px] bg-emerald-500 text-white rounded-full">
                     {activeDownloads}
@@ -1120,9 +1122,9 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             {!hasDisk && hasExplorerPermission && (
               <div className="flex flex-col items-center justify-center py-16">
                 <HardDrive size={64} className="text-gray-600 mb-4" />
-                <h2 className="text-xl font-semibold text-white mb-2">Aucun disque détecté</h2>
+                <h2 className="text-xl font-semibold text-white mb-2">{tGlobal('dashboard.noDisk')}</h2>
                 <p className="text-gray-500 text-center max-w-md">
-                  Connectez un disque dur à votre Freebox pour accéder à l'explorateur de fichiers.
+                  {tGlobal('pages.files.noDiskDesc')}
                 </p>
               </div>
             )}
@@ -1166,7 +1168,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
                   <input
                     type="text"
-                    placeholder="Rechercher..."
+                    placeholder={tGlobal('common.search')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-8 pr-3 py-1.5 bg-[#1a1a1a] border border-gray-700 rounded-lg text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-blue-500 w-40"
@@ -1182,7 +1184,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                 <button
                   onClick={() => listFiles()}
                   className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
-                  title="Actualiser"
+                  title={tGlobal('common.refresh')}
                 >
                   <RefreshCw size={16} />
                 </button>
@@ -1203,7 +1205,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                 <button
                   onClick={() => setShowNewFolderModal(true)}
                   disabled={currentPath === '/'}
-                  title={currentPath === '/' ? 'Impossible de créer un dossier à la racine' : 'Nouveau dossier'}
+                  title={currentPath === '/' ? tGlobal('pages.files.noRootFolder') : tGlobal('pages.files.newFolder')}
                   className="flex items-center gap-2 px-3 py-1.5 text-xs bg-blue-600 hover:bg-blue-500 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg transition-colors"
                 >
                   <FolderPlus size={14} />
@@ -1213,7 +1215,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               <div className="flex items-center gap-2">
                 {selectedFiles.length > 0 ? (
                   <>
-                    <span className="text-xs text-gray-400">{selectedFiles.length} sélectionné(s)</span>
+                    <span className="text-xs text-gray-400">{tGlobal('pages.files.selectedCount', { count: selectedFiles.length })}</span>
                     <button
                       onClick={clearSelection}
                       className="px-3 py-1.5 text-xs text-gray-400 hover:text-white transition-colors"
@@ -1231,7 +1233,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                           }
                         }}
                         className="flex items-center gap-2 px-3 py-1.5 text-xs bg-[#1a1a1a] hover:bg-[#252525] border border-gray-700 rounded-lg transition-colors"
-                        title="Renommer"
+                        title={tGlobal('pages.files.rename')}
                       >
                         <Edit3 size={14} />
                         Renommer
@@ -1240,7 +1242,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                     <button
                       onClick={openCopyModal}
                       className="flex items-center gap-2 px-3 py-1.5 text-xs bg-[#1a1a1a] hover:bg-[#252525] border border-gray-700 rounded-lg transition-colors"
-                      title="Copier"
+                      title={tGlobal('pages.files.copy')}
                     >
                       <Copy size={14} />
                       Copier
@@ -1248,7 +1250,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                     <button
                       onClick={openMoveModal}
                       className="flex items-center gap-2 px-3 py-1.5 text-xs bg-[#1a1a1a] hover:bg-[#252525] border border-gray-700 rounded-lg transition-colors"
-                      title="Déplacer"
+                      title={tGlobal('pages.files.move')}
                     >
                       <Move size={14} />
                       Déplacer
@@ -1264,7 +1266,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                           }
                         }}
                         className="flex items-center gap-2 px-3 py-1.5 text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 rounded-lg transition-colors"
-                        title="Partager"
+                        title={tGlobal('pages.files.share')}
                       >
                         <Share2 size={14} />
                         Partager
@@ -1283,7 +1285,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                     onClick={selectAll}
                     className="px-3 py-1.5 text-xs text-gray-400 hover:text-white transition-colors"
                   >
-                    Tout sélectionner
+                    {tGlobal('pages.files.selectAll')}
                   </button>
                 )}
               </div>
@@ -1349,7 +1351,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                 <Folder size={48} className="text-gray-600 mb-4" />
                 <h3 className="text-lg font-medium text-white mb-2">Dossier vide</h3>
                 <p className="text-gray-500 text-center max-w-md">
-                  {searchQuery ? 'Aucun fichier ne correspond à votre recherche.' : 'Ce dossier ne contient aucun fichier.'}
+                  {searchQuery ? tGlobal('pages.files.noMatchingFiles') : tGlobal('pages.files.emptyFolder')}
                 </p>
               </div>
             )}
@@ -1376,13 +1378,13 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   Ajouter
                 </button>
                 {activeDownloads > 0 && (
-                  <span className="text-sm text-emerald-400">{activeDownloads} téléchargement(s) en cours</span>
+                  <span className="text-sm text-emerald-400">{tGlobal('pages.files.activeDownloads', { count: activeDownloads })}</span>
                 )}
               </div>
               <button
                 onClick={() => fetchDownloads()}
                 className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
-                title="Actualiser"
+                title={tGlobal('common.refresh')}
               >
                 <RefreshCw size={16} />
               </button>
@@ -1400,7 +1402,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                     onResume={() => resumeDownload(task.id)}
                     onRetry={() => handleRetryDownload(task.id)}
                     onDelete={() => {
-                      if (confirm('Supprimer ce téléchargement ?')) {
+                      if (confirm(tGlobal('pages.files.confirmDeleteDownload'))) {
                         // Close details panel first if this is the selected download
                         if (selectedDownload?.id === task.id) {
                           setSelectedDownload(null);
@@ -1414,16 +1416,16 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             ) : (
               <div className="flex flex-col items-center justify-center py-16">
                 <Download size={48} className="text-gray-600 mb-4" />
-                <h3 className="text-lg font-medium text-white mb-2">Aucun téléchargement</h3>
+                <h3 className="text-lg font-medium text-white mb-2">{tGlobal('widgets.files.empty')}</h3>
                 <p className="text-gray-500 text-center max-w-md">
-                  Vos téléchargements actifs et terminés apparaîtront ici.
+                  {tGlobal('pages.files.noDownloadsDesc')}
                 </p>
                 <button
                   onClick={() => setShowAddDownloadModal(true)}
                   className="mt-4 flex items-center gap-2 px-4 py-2 text-sm bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition-colors"
                 >
                   <Plus size={16} />
-                  Ajouter un téléchargement
+                  {tGlobal('pages.files.addDownload')}
                 </button>
               </div>
             )}
@@ -1452,7 +1454,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               <button
                 onClick={() => fetchShareLinks()}
                 className="p-2 hover:bg-gray-800 rounded-lg transition-colors"
-                title="Actualiser"
+                title={tGlobal('common.refresh')}
               >
                 <RefreshCw size={16} />
               </button>
@@ -1485,11 +1487,11 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                           className="flex items-center gap-2 px-3 py-1.5 text-xs bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 rounded-lg transition-colors"
                         >
                           {linkCopied ? <Check size={14} /> : <Copy size={14} />}
-                          {linkCopied ? 'Copié !' : 'Copier le lien'}
+                          {linkCopied ? tGlobal('pages.files.copied') : tGlobal('pages.files.copyLink')}
                         </button>
                         <button
                           onClick={async () => {
-                            if (confirm('Supprimer ce lien de partage ?')) {
+                            if (confirm(tGlobal('pages.files.confirmDeleteShare'))) {
                               await deleteShareLink(link.token);
                             }
                           }}
@@ -1512,7 +1514,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                 <Link size={48} className="text-gray-600 mb-4" />
                 <h3 className="text-lg font-medium text-white mb-2">Aucun lien de partage</h3>
                 <p className="text-gray-500 text-center max-w-md">
-                  Sélectionnez un fichier ou dossier dans l'explorateur et cliquez sur "Partager" pour créer un lien.
+                  {tGlobal('pages.files.noSharesDesc')}
                 </p>
               </div>
             )}
@@ -1526,7 +1528,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               <h3 className="text-lg font-semibold text-white mb-4">Nouveau dossier</h3>
               <input
                 type="text"
-                placeholder="Nom du dossier"
+                placeholder={tGlobal('pages.files.folderNamePlaceholder')}
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleCreateFolder()}
@@ -1563,7 +1565,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               <p className="text-sm text-gray-400 mb-4">Renommer "{renameTarget.name}"</p>
               <input
                 type="text"
-                placeholder="Nouveau nom"
+                placeholder={tGlobal('pages.files.newNamePlaceholder')}
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleRename()}
@@ -1599,7 +1601,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             <div className="bg-[#121212] rounded-xl border border-gray-800 p-6 w-full max-w-lg">
               <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                 <Copy size={20} className="text-blue-400" />
-                Copier {selectedFiles.length} élément(s)
+                {tGlobal('pages.files.copyItemsTitle', { count: selectedFiles.length })}
               </h3>
 
               {/* Destination path display */}
@@ -1614,7 +1616,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   <button
                     onClick={() => loadBrowserFiles('/')}
                     className="p-1.5 hover:bg-gray-700 rounded transition-colors"
-                    title="Racine"
+                    title={tGlobal('pages.files.root')}
                   >
                     <Home size={14} />
                   </button>
@@ -1622,7 +1624,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                     onClick={browserNavigateUp}
                     disabled={browserPath === '/'}
                     className="p-1.5 hover:bg-gray-700 rounded transition-colors disabled:opacity-50"
-                    title="Dossier parent"
+                    title={tGlobal('pages.files.parentFolder')}
                   >
                     <ArrowUp size={14} />
                   </button>
@@ -1657,7 +1659,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               </div>
 
               {browserPath === '/' && (
-                <p className="text-xs text-amber-400 mb-3">Sélectionnez un dossier de destination</p>
+                <p className="text-xs text-amber-400 mb-3">{tGlobal('pages.files.selectDestFolder')}</p>
               )}
 
               <div className="flex justify-end gap-2">
@@ -1688,7 +1690,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             <div className="bg-[#121212] rounded-xl border border-gray-800 p-6 w-full max-w-lg">
               <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                 <Move size={20} className="text-blue-400" />
-                Déplacer {selectedFiles.length} élément(s)
+                {tGlobal('pages.files.moveItemsTitle', { count: selectedFiles.length })}
               </h3>
 
               {/* Destination path display */}
@@ -1703,7 +1705,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   <button
                     onClick={() => loadBrowserFiles('/')}
                     className="p-1.5 hover:bg-gray-700 rounded transition-colors"
-                    title="Racine"
+                    title={tGlobal('pages.files.root')}
                   >
                     <Home size={14} />
                   </button>
@@ -1711,7 +1713,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                     onClick={browserNavigateUp}
                     disabled={browserPath === '/'}
                     className="p-1.5 hover:bg-gray-700 rounded transition-colors disabled:opacity-50"
-                    title="Dossier parent"
+                    title={tGlobal('pages.files.parentFolder')}
                   >
                     <ArrowUp size={14} />
                   </button>
@@ -1746,7 +1748,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
               </div>
 
               {browserPath === '/' && (
-                <p className="text-xs text-amber-400 mb-3">Sélectionnez un dossier de destination</p>
+                <p className="text-xs text-amber-400 mb-3">{tGlobal('pages.files.selectDestFolder')}</p>
               )}
 
               <div className="flex justify-end gap-2">
@@ -1764,7 +1766,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   disabled={browserPath === '/'}
                   className="px-4 py-2 text-sm bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg transition-colors"
                 >
-                  Déplacer ici
+                  {tGlobal('pages.files.moveHere')}
                 </button>
               </div>
             </div>
@@ -1818,7 +1820,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                       onClick={handleShare}
                       className="px-4 py-2 text-sm bg-purple-600 hover:bg-purple-500 text-white rounded-lg transition-colors"
                     >
-                      Créer le lien
+                      {tGlobal('pages.files.createLink')}
                     </button>
                   </div>
                 </>
@@ -1827,7 +1829,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   <div className="mb-4 p-4 bg-emerald-900/20 border border-emerald-700/50 rounded-lg">
                     <div className="flex items-center gap-2 text-emerald-400 mb-2">
                       <Check size={16} />
-                      <span className="text-sm font-medium">Lien créé avec succès !</span>
+                      <span className="text-sm font-medium">{tGlobal('pages.files.linkCreated')}</span>
                     </div>
                   </div>
 
@@ -1880,7 +1882,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             <div className="bg-[#121212] rounded-xl border border-gray-800 p-6 w-full max-w-lg">
               <h3 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
                 <Download size={20} className="text-blue-400" />
-                Ajouter un téléchargement
+                {tGlobal('pages.files.addDownload')}
               </h3>
 
               <div className="space-y-4">
@@ -1940,7 +1942,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                   ) : (
                     <label className="flex flex-col items-center justify-center gap-2 p-6 border-2 border-dashed border-gray-700 rounded-lg cursor-pointer hover:border-gray-600 hover:bg-[#1a1a1a]/50 transition-colors">
                       <Upload size={24} className="text-gray-500" />
-                      <span className="text-sm text-gray-400">Cliquez ou déposez un fichier .torrent</span>
+                      <span className="text-sm text-gray-400">{tGlobal('pages.files.torrentDrop')}</span>
                       <input
                         type="file"
                         accept=".torrent"
@@ -1952,7 +1954,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
                 </div>
 
                 <p className="text-xs text-gray-500">
-                  Formats supportés : HTTP, HTTPS, FTP, Magnet, fichiers .torrent
+                  {tGlobal('pages.files.supportedFormats')}
                 </p>
               </div>
 
@@ -2017,7 +2019,7 @@ export const FilesPage: React.FC<FilesPageProps> = ({ onBack, initialTab, initia
             onClick={() => { handleSingleFileMove(contextMenu.file); setContextMenu(null); }}
             className="w-full px-3 py-2 text-left text-sm text-gray-300 hover:bg-gray-800 flex items-center gap-2"
           >
-            <Move size={14} /> Déplacer
+            <Move size={14} /> {tGlobal('pages.files.move')}
           </button>
           <button
             onClick={() => { handleSingleFileShare(contextMenu.file); setContextMenu(null); }}
