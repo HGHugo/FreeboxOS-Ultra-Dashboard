@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Clock, Loader2, Check, AlertTriangle, Save, Calendar, Settings, Power } from 'lucide-react';
 import { useSystemStore } from '../../stores/systemStore';
+import { useTranslation } from '../../i18n';
 
 interface RebootScheduleModalProps {
   isOpen: boolean;
@@ -21,7 +22,9 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
   isOpen,
   onClose
 }) => {
+  const { t } = useTranslation();
   const { schedule, fetchSchedule, updateSchedule } = useSystemStore();
+  const translatedDays = DAYS.map((d) => ({ ...d, label: t(`days.${d.value}`) }));
   
   const [enabled, setEnabled] = useState(false);
   const [mode, setMode] = useState<'simple' | 'advanced'>('simple');
@@ -94,10 +97,10 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
     });
 
     if (success) {
-      setSuccess('Planification enregistrée');
+      setSuccess(t('modals.reboot.saved'));
       setTimeout(() => setSuccess(null), 3000);
     } else {
-      setError('Erreur lors de l\'enregistrement');
+      setError(t('modals.reboot.saveError'));
     }
     setSaving(false);
   };
@@ -155,8 +158,8 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-800 bg-[#1a1a1a]">
           <div>
-            <h2 className="text-xl font-bold text-white">Redémarrage planifié</h2>
-            <p className="text-sm text-gray-500 mt-1">Programmer le redémarrage automatique</p>
+            <h2 className="text-xl font-bold text-white">{t('modals.reboot.title')}</h2>
+            <p className="text-sm text-gray-500 mt-1">{t('modals.reboot.subtitle')}</p>
           </div>
           <button
             onClick={onClose}
@@ -194,7 +197,7 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
                 <div className="flex items-center justify-between p-4 bg-[#1a1a1a] rounded-xl border border-gray-800">
                   <div className="flex items-center gap-3">
                     <Power size={20} className={enabled ? "text-emerald-400" : "text-gray-500"} />
-                    <span className="text-white font-medium">Activer la planification</span>
+                    <span className="text-white font-medium">{t('modals.reboot.enable')}</span>
                   </div>
                   <button
                     onClick={() => setEnabled(!enabled)}
@@ -213,8 +216,8 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
                   <div className="flex items-center gap-3">
                     <Settings size={20} className={mode === 'advanced' ? "text-blue-400" : "text-gray-500"} />
                     <div>
-                      <span className="text-white font-medium block">Mode Avancé</span>
-                      <span className="text-xs text-gray-500">Configuration par jour</span>
+                      <span className="text-white font-medium block">{t('modals.reboot.advancedMode')}</span>
+                      <span className="text-xs text-gray-500">{t('modals.reboot.perDay')}</span>
                     </div>
                   </div>
                   <button
@@ -239,7 +242,7 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-400 flex items-center gap-2">
                       <Clock size={16} />
-                      Heure du redémarrage
+                      {t('modals.reboot.time')}
                     </label>
                     <input
                       type="time"
@@ -252,10 +255,10 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
                   <div className="space-y-2">
                     <label className="text-sm font-medium text-gray-400 flex items-center gap-2">
                       <Calendar size={16} />
-                      Jours d'exécution
+                      {t('modals.reboot.days')}
                     </label>
                     <div className="flex justify-between gap-1">
-                      {DAYS.map((day) => (
+                      {translatedDays.map((day) => (
                         <button
                           key={day.value}
                           onClick={() => toggleDay(day.value)}
@@ -279,9 +282,9 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
                 <div className="space-y-3 animate-in fade-in slide-in-from-top-4 duration-300">
                   <label className="text-sm font-medium text-gray-400 flex items-center gap-2 mb-4">
                     <Calendar size={16} />
-                    Configuration par jour
+                    {t('modals.reboot.perDay')}
                   </label>
-                  {DAYS.map((day) => {
+                  {translatedDays.map((day) => {
                     const dayEnabled = mapping[day.value] !== undefined;
                     const dayTime = mapping[day.value] || '03:00';
 
@@ -318,7 +321,7 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
               {/* Info Box */}
               <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg">
                 <p className="text-xs text-blue-400">
-                  <strong>Note :</strong> Cette fonctionnalité utilise le serveur du dashboard pour déclencher le redémarrage. Le dashboard doit être en cours d'exécution au moment prévu.
+                  <strong>{t('modals.reboot.noteLabel')}</strong> {t('modals.reboot.noteText')}
                 </p>
               </div>
             </>
@@ -337,7 +340,7 @@ export const RebootScheduleModal: React.FC<RebootScheduleModalProps> = ({
             ) : (
               <Save size={18} />
             )}
-            Enregistrer la planification
+            {t('modals.reboot.save')}
           </button>
         </div>
       </div>

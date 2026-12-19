@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Server, Cpu, HardDrive, Loader2, AlertTriangle } from 'lucide-react';
 import { useVmStore } from '../../stores';
+import { useTranslation } from '../../i18n';
 
 interface CreateVmModalProps {
   isOpen: boolean;
@@ -34,7 +35,14 @@ const CPU_OPTIONS = [
 ];
 
 export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useTranslation();
   const { createVm, isLoading, error } = useVmStore();
+
+  const osOptions = OS_OPTIONS.map((o) => o.value === 'other' ? { ...o, label: t('modals.createVm.osOther') } : o);
+  const ramOptions = RAM_OPTIONS.map((r) => ({
+    ...r,
+    label: r.value < 1024 ? `${r.value} ${t('modals.createVm.mb')}` : `${r.value / 1024} ${t('widgets.vm.gb')}`
+  }));
 
   const [name, setName] = useState('');
   const [os, setOs] = useState('debian');
@@ -47,12 +55,12 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
     setLocalError(null);
 
     if (!name.trim()) {
-      setLocalError('Le nom de la VM est requis');
+      setLocalError(t('modals.createVm.nameRequired'));
       return;
     }
 
     if (name.length < 2 || name.length > 32) {
-      setLocalError('Le nom doit contenir entre 2 et 32 caractères');
+      setLocalError(t('modals.createVm.nameLength'));
       return;
     }
 
@@ -88,8 +96,8 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
               <Server size={20} className="text-blue-400" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Créer une VM</h2>
-              <p className="text-xs text-gray-500">Configuration de la machine virtuelle</p>
+              <h2 className="text-lg font-bold text-white">{t('modals.createVm.title')}</h2>
+              <p className="text-xs text-gray-500">{t('modals.createVm.subtitle')}</p>
             </div>
           </div>
           <button
@@ -112,7 +120,7 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
           {/* Name */}
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-2">
-              Nom de la VM
+              {t('modals.createVm.nameLabel')}
             </label>
             <input
               type="text"
@@ -127,10 +135,10 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
           {/* OS Selection */}
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-2">
-              Système d'exploitation
+              {t('modals.createVm.osLabel')}
             </label>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {OS_OPTIONS.map((option) => (
+              {osOptions.map((option) => (
                 <button
                   key={option.value}
                   type="button"
@@ -153,10 +161,10 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-2 flex items-center gap-2">
               <Cpu size={14} />
-              Mémoire RAM
+              {t('modals.createVm.ramLabel')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {RAM_OPTIONS.map((option) => (
+              {ramOptions.map((option) => (
                 <button
                   key={option.value}
                   type="button"
@@ -178,7 +186,7 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-2 flex items-center gap-2">
               <HardDrive size={14} />
-              Processeurs virtuels
+              {t('modals.createVm.cpuLabel')}
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {CPU_OPTIONS.map((option) => (
@@ -201,15 +209,15 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
 
           {/* Summary */}
           <div className="p-4 bg-[#1a1a1a] rounded-lg border border-gray-800">
-            <h4 className="text-sm font-medium text-gray-400 mb-2">Récapitulatif</h4>
+            <h4 className="text-sm font-medium text-gray-400 mb-2">{t('modals.createVm.summary')}</h4>
             <div className="grid grid-cols-3 gap-4 text-sm">
               <div>
                 <span className="text-gray-500">OS</span>
-                <p className="text-white font-medium">{OS_OPTIONS.find(o => o.value === os)?.label}</p>
+                <p className="text-white font-medium">{osOptions.find(o => o.value === os)?.label}</p>
               </div>
               <div>
                 <span className="text-gray-500">RAM</span>
-                <p className="text-white font-medium">{RAM_OPTIONS.find(r => r.value === memory)?.label}</p>
+                <p className="text-white font-medium">{ramOptions.find(r => r.value === memory)?.label}</p>
               </div>
               <div>
                 <span className="text-gray-500">CPU</span>
@@ -226,7 +234,7 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
               className="flex-1 py-3 px-4 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg font-medium transition-colors"
               disabled={isLoading}
             >
-              Annuler
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
@@ -236,12 +244,12 @@ export const CreateVmModal: React.FC<CreateVmModalProps> = ({ isOpen, onClose })
               {isLoading ? (
                 <>
                   <Loader2 size={18} className="animate-spin" />
-                  Création...
+                  {t('modals.createVm.creating')}
                 </>
               ) : (
                 <>
                   <Server size={18} />
-                  Créer la VM
+                  {t('modals.createVm.submit')}
                 </>
               )}
             </button>

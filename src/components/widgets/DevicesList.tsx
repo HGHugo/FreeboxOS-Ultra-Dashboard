@@ -13,6 +13,7 @@ import {
   ArrowDown,
   ArrowUp
 } from 'lucide-react';
+import { useTranslation } from '../../i18n';
 import type { Device } from '../../types';
 
 interface DevicesListProps {
@@ -48,6 +49,7 @@ const DeviceIcon: React.FC<{ type: Device['type']; active?: boolean }> = ({
 };
 
 export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick }) => {
+  const { t } = useTranslation();
   const activeDevices = devices.filter(d => d.active);
   const inactiveDevices = devices.filter(d => !d.active);
   const allDevices = [...activeDevices, ...inactiveDevices];
@@ -60,7 +62,7 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
       {/* Header */}
       <div className="flex justify-between text-xs px-1 mb-3">
         <span className="text-emerald-400 font-medium">
-          Appareils {activeDevices.length}/{devices.length}
+          {t('widgets.devices.title', { active: activeDevices.length, total: devices.length })}
         </span>
         <span className="text-gray-500 text-[10px] flex items-center gap-2">
           <span className="flex items-center gap-1">
@@ -143,7 +145,7 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
               </div>
             ) : (
               <span className="text-[10px] text-gray-600 bg-gray-800/50 px-2 py-1 rounded">
-                Hors-ligne
+                {t('widgets.devices.offline')}
               </span>
             )}
           </div>
@@ -152,7 +154,7 @@ export const DevicesList: React.FC<DevicesListProps> = ({ devices, onDeviceClick
 
       {devices.length === 0 && (
         <div className="text-center py-8 text-gray-500 text-sm">
-          Aucun appareil connecté
+          {t('widgets.devices.empty')}
         </div>
       )}
     </div>

@@ -10,6 +10,7 @@ import {
   Zap,
   Key
 } from 'lucide-react';
+import { useTranslation } from '../../i18n';
 import type { LogEntry } from '../../types';
 
 interface HistoryLogProps {
@@ -102,24 +103,27 @@ interface UpdateNotificationProps {
 export const UpdateNotification: React.FC<UpdateNotificationProps> = ({
   version,
   onInstall
-}) => (
+}) => {
+  const { t } = useTranslation();
+  return (
   <div className="space-y-2">
     <div className="flex items-center gap-2 text-xs text-gray-500 bg-[#1a1a1a] p-2 rounded border border-gray-800">
       <div className="w-1.5 h-1.5 rounded-full bg-blue-500" />
-      Une mise à jour est disponible
-      <span className="ml-auto text-gray-600">A venir</span>
+      {t('widgets.history.updateAvailable')}
+      <span className="ml-auto text-gray-600">{t('widgets.history.upcoming')}</span>
     </div>
 
     <div className="p-3 bg-gradient-to-r from-blue-900/20 to-transparent rounded border border-blue-900/30">
       <div className="flex justify-between items-center">
-        <span className="text-xs text-gray-400">Micro-logiciel {version}</span>
+        <span className="text-xs text-gray-400">{t('widgets.history.firmware', { version })}</span>
         <button
           onClick={onInstall}
           className="flex items-center gap-1 text-xs text-emerald-400 hover:text-emerald-300 transition-colors"
         >
-          <Zap size={12} /> Installer
+          <Zap size={12} /> {t('widgets.history.install')}
         </button>
       </div>
     </div>
   </div>
-);
+  );
+};

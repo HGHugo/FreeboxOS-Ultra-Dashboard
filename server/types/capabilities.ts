@@ -1,7 +1,7 @@
 // Freebox model types and capabilities
 // Used for automatic feature detection and UI adaptation
 
-export type FreeboxModel = 'ultra' | 'delta' | 'pop' | 'revolution' | 'unknown';
+export type FreeboxModel = 'ultra' | 'delta' | 'pop' | 'iliadbox' | 'revolution' | 'unknown';
 
 export type VmSupport = 'full' | 'limited' | 'none';
 // @deprecated All Freebox models now use 'legacy' temperature fields (temp_cpum, temp_sw, temp_cpub)
@@ -99,6 +99,21 @@ export const MODEL_CAPABILITIES: Record<FreeboxModel, ModelBaseCapabilities> = {
     maxUploadSpeed: 700       // 700 Mbps upload
   },
 
+  iliadbox: {
+    model: 'iliadbox',
+    wifi6ghz: false,          // WiFi 6 BI-BAND (2.4GHz + 5GHz, no 6GHz)
+    wifi7: false,
+    vmSupport: 'none',
+    maxVms: 0,
+    maxVmRam: 0,
+    temperatureType: 'legacy',
+    temperatureFields: ['temp_cpum', 'temp_sw', 'temp_cpub'],
+    hasInternalStorage: false, // No internal storage, USB only
+    maxEthernetSpeed: 2500,   // 1x 2.5G + 2x 1G Ethernet
+    maxDownloadSpeed: 5000,   // 5 Gbps shared
+    maxUploadSpeed: 700       // 700 Mbps upload
+  },
+
   revolution: {
     model: 'revolution',
     wifi6ghz: false,          // WiFi 5 (802.11ac)
@@ -130,12 +145,18 @@ export const MODEL_CAPABILITIES: Record<FreeboxModel, ModelBaseCapabilities> = {
   }
 };
 
-// Helper to detect model from box_model_name string
-export function detectModelFromName(modelName: string): FreeboxModel {
-  const lower = modelName.toLowerCase();
+// Helper to detect model from box_model_name / box_model strings
+export function detectModelFromName(modelName: string, boxModel?: string): FreeboxModel {
+  const lower = `${modelName} ${boxModel || ''}`.toLowerCase();
 
   // Check for specific model identifiers
-  // CORRECT MAPPING: Ultra=v9, Pop=v8, Delta=v7, Revolution/Mini4K=v6
+  // CORRECT MAPPING: Ultra=v9, Pop=v8, iliadbox=ibxgw8, Delta=v7, Revolution/Mini4K=v6
+
+  // iliadbox (Italian Freebox Pop / ibxgw8-r1)
+  if (lower.includes('iliadbox') || lower.includes('ibxgw')) {
+    console.log('[ModelDetection] Detected iliadbox');
+    return 'iliadbox';
+  }
 
   // Ultra / v9
   if (lower.includes('v9') || lower.includes('ultra')) {

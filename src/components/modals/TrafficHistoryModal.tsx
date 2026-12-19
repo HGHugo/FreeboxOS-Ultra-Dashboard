@@ -1,3 +1,4 @@
+import { getLocale, useTranslation } from '../../i18n';
 import React, { useMemo, useEffect, useState } from 'react';
 import { X, Wifi, WifiOff, Globe, Thermometer, Activity, Clock, HardDrive, Cpu } from 'lucide-react';
 import {
@@ -43,6 +44,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
   connectionStatus,
   onFetchHistory
 }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabType>('traffic');
 
   // Fetch traffic history when modal opens
@@ -61,7 +63,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
     return Array.from({ length: 60 }).map((_, i) => {
       const time = new Date(now.getTime() - (59 - i) * 60000);
       return {
-        time: time.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+        time: time.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' }),
         download: Math.floor(Math.random() * 500) + 100 + Math.sin(i / 5) * 50,
         upload: Math.floor(Math.random() * 200) + 50 + Math.cos(i / 5) * 30
       };
@@ -106,7 +108,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
     const days = Math.floor(seconds / 86400);
     const hours = Math.floor((seconds % 86400) / 3600);
     const minutes = Math.floor((seconds % 3600) / 60);
-    if (days > 0) return `${days}j ${hours}h ${minutes}m`;
+    if (days > 0) return `${days}${t('common.daysShort')} ${hours}h ${minutes}m`;
     if (hours > 0) return `${hours}h ${minutes}m`;
     return `${minutes}m`;
   };
@@ -139,13 +141,13 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
         <div className="flex items-center justify-between p-6 border-b border-gray-800 bg-[#1a1a1a]">
           <div>
             <h2 className="text-xl font-bold text-white flex items-center gap-2">
-              État de la Freebox
+              {t('modals.traffic.title')}
               <span className="text-xs font-normal text-gray-400 bg-gray-800 px-2 py-0.5 rounded-full">
                 {systemInfo?.box_model_name || 'Freebox'}
               </span>
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              Diagnostic complet et historique des performances
+              {t('modals.traffic.subtitle')}
             </p>
           </div>
           <button
@@ -167,7 +169,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
             }`}
           >
             <Activity size={16} className="inline mr-2" />
-            Trafic Réseau
+            {t('modals.traffic.tabTraffic')}
           </button>
           <button
             onClick={() => setActiveTab('temperature')}
@@ -178,7 +180,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
             }`}
           >
             <Thermometer size={16} className="inline mr-2" />
-            Température
+            {t('modals.traffic.tabTemperature')}
           </button>
           <button
             onClick={() => setActiveTab('diagnostic')}
@@ -189,7 +191,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
             }`}
           >
             <Cpu size={16} className="inline mr-2" />
-            Diagnostic
+            {t('modals.traffic.tabDiagnostic')}
           </button>
         </div>
 
@@ -200,25 +202,25 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
               {/* Current Stats */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                  <div className="text-xs text-gray-500 mb-1">Débit descendant</div>
+                  <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.downloadRate')}</div>
                   <div className="text-2xl font-bold text-blue-400">
                     {connectionStatus ? formatSpeed(connectionStatus.rate_down) : '--'}
                   </div>
                 </div>
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                  <div className="text-xs text-gray-500 mb-1">Débit montant</div>
+                  <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.uploadRate')}</div>
                   <div className="text-2xl font-bold text-emerald-400">
                     {connectionStatus ? formatSpeed(connectionStatus.rate_up) : '--'}
                   </div>
                 </div>
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                  <div className="text-xs text-gray-500 mb-1">Total émis</div>
+                  <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.totalSent')}</div>
                   <div className="text-2xl font-bold text-white">
                     {connectionStatus ? formatBytes(connectionStatus.bytes_up) : '--'}
                   </div>
                 </div>
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                  <div className="text-xs text-gray-500 mb-1">Total reçu</div>
+                  <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.totalReceived')}</div>
                   <div className="text-2xl font-bold text-white">
                     {connectionStatus ? formatBytes(connectionStatus.bytes_down) : '--'}
                   </div>
@@ -227,7 +229,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
 
               {/* Traffic Chart */}
               <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                <h3 className="text-sm font-medium text-white mb-4">Historique du trafic (dernière heure)</h3>
+                <h3 className="text-sm font-medium text-white mb-4">{t('modals.traffic.historyTitle')}</h3>
                 <div className="h-[300px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
@@ -271,7 +273,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                           borderRadius: '0.5rem'
                         }}
                         formatter={(value: number, _name: string, props: { dataKey: string }) => {
-                          const label = props.dataKey === 'download' ? 'Descendant' : 'Montant';
+                          const label = props.dataKey === 'download' ? t('modals.traffic.download') : t('modals.traffic.upload');
                           const color = props.dataKey === 'download' ? '#3b82f6' : '#10b981';
                           // Convert KB/s to kb/s
                           const kbits = value * 8;
@@ -289,7 +291,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                       <Area
                         type="monotone"
                         dataKey="download"
-                        name="Descendant"
+                        name={t('modals.traffic.download')}
                         stroke="#3b82f6"
                         strokeWidth={2}
                         fillOpacity={1}
@@ -298,7 +300,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                       <Area
                         type="monotone"
                         dataKey="upload"
-                        name="Montant"
+                        name={t('modals.traffic.upload')}
                         stroke="#10b981"
                         strokeWidth={2}
                         fillOpacity={1}
@@ -317,7 +319,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
                   <div className="text-xs text-gray-500 mb-1">
-                    {systemInfo?.temp_cpu0 != null ? 'CPU (Moyenne)' : 'CPU Principal'}
+                    {systemInfo?.temp_cpu0 != null ? t('modals.traffic.cpuAvg') : t('modals.traffic.cpuMain')}
                   </div>
                   <div className={`text-2xl font-bold ${cpuTemp && cpuTemp > 70 ? 'text-red-400' : cpuTemp && cpuTemp > 50 ? 'text-orange-400' : 'text-emerald-400'}`}>
                     {cpuTemp ? `${cpuTemp}°C` : '--'}
@@ -332,22 +334,22 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                   </div>
                 )}
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                  <div className="text-xs text-gray-500 mb-1">Ventilateur</div>
+                  <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.fan')}</div>
                   <div className="text-2xl font-bold text-cyan-400">
                     {systemInfo?.fan_rpm ? `${systemInfo.fan_rpm} RPM` : '--'}
                   </div>
                 </div>
                 <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                  <div className="text-xs text-gray-500 mb-1">Statut refroidissement</div>
+                  <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.coolingStatus')}</div>
                   <div className="text-lg font-bold text-emerald-400">
-                    {systemInfo?.fan_rpm && systemInfo.fan_rpm > 0 ? 'Actif' : 'Passif'}
+                    {systemInfo?.fan_rpm && systemInfo.fan_rpm > 0 ? t('modals.traffic.coolingActive') : t('modals.traffic.coolingPassive')}
                   </div>
                 </div>
               </div>
 
               {/* Temperature Chart */}
               <div className="bg-[#1a1a1a] rounded-xl p-4 border border-gray-800">
-                <h3 className="text-sm font-medium text-white mb-4">Historique des températures (dernière heure)</h3>
+                <h3 className="text-sm font-medium text-white mb-4">{t('modals.traffic.tempHistoryTitle')}</h3>
                 <div className="h-[300px]">
                   {tempChartData.length > 0 ? (
                     <ResponsiveContainer width="100%" height="100%">
@@ -382,7 +384,7 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                         <Line
                           type="monotone"
                           dataKey="cpuM"
-                          name={systemInfo?.temp_cpu0 != null ? 'CPU (Moyenne)' : 'CPU Principal'}
+                          name={systemInfo?.temp_cpu0 != null ? t('modals.traffic.cpuAvg') : t('modals.traffic.cpuMain')}
                           stroke="#f97316"
                           strokeWidth={2}
                           dot={false}
@@ -394,8 +396,8 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                     </ResponsiveContainer>
                   ) : (
                     <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                      <p>Collecte des données en cours...</p>
-                      <p className="text-xs mt-2">L'historique se construit au fil du temps (polling système)</p>
+                      <p>{t('modals.traffic.collectingData')}</p>
+                      <p className="text-xs mt-2">{t('modals.traffic.collectingHint')}</p>
                     </div>
                   )}
                 </div>
@@ -409,20 +411,20 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
               <div className="bg-[#1a1a1a] rounded-xl p-6 border border-gray-800">
                 <h3 className="text-lg font-medium text-white mb-4 flex items-center gap-2">
                   <Globe size={20} />
-                  État de la connexion Internet
+                  {t('modals.traffic.internetState')}
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">État</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.state')}</div>
                     <div className={`text-lg font-bold flex items-center gap-2 ${
                       connectionStatus?.state === 'up' ? 'text-emerald-400' : 'text-red-400'
                     }`}>
                       {connectionStatus?.state === 'up' ? <Wifi size={18} /> : <WifiOff size={18} />}
-                      {connectionStatus?.state === 'up' ? 'Connecté' : connectionStatus?.state || 'Inconnu'}
+                      {connectionStatus?.state === 'up' ? t('modals.traffic.connected') : connectionStatus?.state || t('common.unknown')}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Type de connexion</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.connectionType')}</div>
                     <div className="text-lg font-bold text-white">
                       {connectionStatus?.media || '--'}
                     </div>
@@ -440,13 +442,13 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Bande passante (Down)</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.bandwidthDown')}</div>
                     <div className="text-lg font-bold text-blue-400">
                       {connectionStatus ? formatBitrate(connectionStatus.bandwidth_down) : '--'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Bande passante (Up)</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.bandwidthUp')}</div>
                     <div className="text-lg font-bold text-emerald-400">
                       {connectionStatus ? formatBitrate(connectionStatus.bandwidth_up) : '--'}
                     </div>
@@ -458,17 +460,17 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
               <div className="bg-[#1a1a1a] rounded-xl p-6 border border-gray-800">
                 <h3 className="text-lg font-medium text-white mb-4 flex items-center gap-2">
                   <Cpu size={20} />
-                  Informations système
+                  {t('modals.traffic.systemInfo')}
                 </h3>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Modèle</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.model')}</div>
                     <div className="text-lg font-bold text-white">
                       {systemInfo?.box_model_name || systemInfo?.board_name || '--'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Firmware</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.firmware')}</div>
                     <div className="text-lg font-bold text-white font-mono">
                       {systemInfo?.firmware_version || '--'}
                     </div>
@@ -482,25 +484,25 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Adresse MAC</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.mac')}</div>
                     <div className="text-sm font-bold text-white font-mono">
                       {systemInfo?.mac || '--'}
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-gray-500 mb-1">Numéro de série</div>
+                    <div className="text-xs text-gray-500 mb-1">{t('modals.traffic.serial')}</div>
                     <div className="text-sm font-bold text-white font-mono">
                       {systemInfo?.serial || '--'}
                     </div>
                   </div>
                   <div>
                     <div className="text-xs text-gray-500 mb-1 flex items-center gap-1">
-                      <HardDrive size={12} /> Stockage
+                      <HardDrive size={12} /> {t('modals.traffic.storage')}
                     </div>
                     <div className={`text-lg font-bold ${
                       systemInfo?.disk_status === 'active' ? 'text-emerald-400' : 'text-gray-500'
                     }`}>
-                      {systemInfo?.disk_status === 'active' ? 'Actif' : 'Non connecté'}
+                      {systemInfo?.disk_status === 'active' ? t('modals.traffic.active') : t('modals.traffic.notConnected')}
                     </div>
                   </div>
                 </div>
@@ -510,10 +512,10 @@ export const TrafficHistoryModal: React.FC<TrafficHistoryModalProps> = ({
               <div className="bg-[#1a1a1a] rounded-xl p-6 border border-gray-800">
                 <h3 className="text-lg font-medium text-white mb-4 flex items-center gap-2">
                   <Wifi size={20} />
-                  Connexion de secours (4G)
+                  {t('modals.traffic.backup4g')}
                 </h3>
                 <div className="text-gray-500 text-sm">
-                  La connexion 4G de secours n'est pas configurée ou n'est pas disponible sur ce modèle.
+                  {t('modals.traffic.backup4gDesc')}
                 </div>
               </div>
             </div>

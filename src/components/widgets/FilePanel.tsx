@@ -1,6 +1,7 @@
 import React from 'react';
 import { FileText, Download, Upload, ChevronRight, Clock, Users } from 'lucide-react';
 import { formatBytes, formatSpeed, formatDuration } from '../../utils/constants';
+import { useTranslation } from '../../i18n';
 import type { DownloadTask } from '../../types';
 
 interface FilePanelProps {
@@ -9,8 +10,9 @@ interface FilePanelProps {
 }
 
 export const FilePanel: React.FC<FilePanelProps> = ({ tasks, onTaskClick }) => {
-  const activeTasks = tasks.filter(t => t.status === 'downloading' || t.status === 'seeding');
-  const completedTasks = tasks.filter(t => t.status === 'done');
+  const { t } = useTranslation();
+  const activeTasks = tasks.filter(task => task.status === 'downloading' || task.status === 'seeding');
+  const completedTasks = tasks.filter(task => task.status === 'done');
 
   return (
     <div className="space-y-3">
@@ -80,7 +82,7 @@ export const FilePanel: React.FC<FilePanelProps> = ({ tasks, onTaskClick }) => {
         <div className="space-y-2">
           {activeTasks.length > 0 && (
             <div className="text-[10px] text-gray-500 uppercase tracking-wider px-1 mt-4">
-              Terminés
+              {t('widgets.files.completed')}
             </div>
           )}
           {completedTasks.slice(0, 3).map((task) => (
@@ -106,13 +108,13 @@ export const FilePanel: React.FC<FilePanelProps> = ({ tasks, onTaskClick }) => {
 
       {tasks.length > 5 && (
         <button className="w-full text-center text-xs text-blue-400 hover:text-blue-300 py-2 transition-colors">
-          Voir tout ({tasks.length} fichiers)
+          {t('widgets.files.viewAll', { count: tasks.length })}
         </button>
       )}
 
       {tasks.length === 0 && (
         <div className="text-center py-6 text-gray-500 text-sm">
-          Aucun téléchargement
+          {t('widgets.files.empty')}
         </div>
       )}
     </div>

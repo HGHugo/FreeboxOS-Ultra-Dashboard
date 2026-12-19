@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { API_ROUTES } from '../utils/constants';
+import { getLocale } from '../i18n';
 import type { ConnectionStatus, RrdResponse } from '../types/api';
 import type { NetworkStat } from '../types';
 
@@ -50,7 +51,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
         // Add to history for real-time chart
         const { history } = get();
         const newPoint: NetworkStat = {
-          time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          time: new Date().toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           download: Math.round(status.rate_down / 1024), // Convert to KB/s
           upload: Math.round(status.rate_up / 1024)
         };
@@ -119,7 +120,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
           upload = typeof upload === 'number' ? upload : 0;
 
           return {
-            time: new Date(point.time * 1000).toLocaleTimeString('fr-FR', {
+            time: new Date(point.time * 1000).toLocaleTimeString(getLocale(), {
               hour: '2-digit',
               minute: '2-digit'
             }),
@@ -144,7 +145,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
   addHistoryPoint: (download: number, upload: number) => {
     const { history } = get();
     const newPoint: NetworkStat = {
-      time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      time: new Date().toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
       download,
       upload
     };
@@ -201,7 +202,7 @@ export const useConnectionStore = create<ConnectionState>((set, get) => ({
           }
 
           return {
-            time: new Date((point.time as number) * 1000).toLocaleTimeString('fr-FR', {
+            time: new Date((point.time as number) * 1000).toLocaleTimeString(getLocale(), {
               hour: '2-digit',
               minute: '2-digit'
             }),

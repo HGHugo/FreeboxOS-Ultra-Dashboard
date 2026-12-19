@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api } from '../api/client';
 import { API_ROUTES } from '../utils/constants';
+import { getLocale } from '../i18n';
 import type { SystemInfo, RebootSchedule } from '../types/api';
 
 interface TemperatureHistoryPoint {
@@ -82,7 +83,7 @@ export const useSystemStore = create<SystemState>((set, get) => ({
         if (cpuB == null) cpuB = info.temp_cpub;
 
         const newPoint: TemperatureHistoryPoint = {
-          time: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          time: new Date().toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           cpuM,   // CPU average or main temperature
           cpuB,   // CPU box temperature
           sw      // Switch temperature

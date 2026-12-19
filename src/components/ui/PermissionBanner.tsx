@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { getPermissionErrorMessage, getFreeboxSettingsUrl } from '../../utils/permissions';
+import { useTranslation } from '../../i18n';
 
 interface PermissionBannerProps {
   permission: string;
@@ -8,6 +9,7 @@ interface PermissionBannerProps {
 }
 
 export const PermissionBanner: React.FC<PermissionBannerProps> = ({ permission, freeboxUrl }) => {
+  const { t } = useTranslation();
   const settingsUrl = getFreeboxSettingsUrl(freeboxUrl);
 
   return (
@@ -22,7 +24,7 @@ export const PermissionBanner: React.FC<PermissionBannerProps> = ({ permission, 
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 mt-2 text-amber-300 hover:text-amber-200 text-sm underline"
           >
-            Ouvrir les paramètres Freebox
+            {t('common.openSettings')}
             <ExternalLink size={12} />
           </a>
         </div>

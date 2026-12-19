@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Shield, Loader2, Plus, Trash2, Users, Server, Wifi, Eye, EyeOff, Copy, Check, AlertCircle, Download, RefreshCw, Power } from 'lucide-react';
 import { api } from '../../api/client';
+import { useTranslation } from '../../i18n';
 
 interface VpnModalProps {
   isOpen: boolean;
@@ -37,6 +38,7 @@ interface VpnConnection {
 type TabType = 'users' | 'server' | 'connections';
 
 export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<TabType>('server');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
       }
     } catch (err) {
       console.error('[VPN] Fetch error:', err);
-      setError('Erreur lors du chargement des données VPN');
+      setError(t('modals.vpn.loadError'));
     } finally {
       setLoading(false);
     }
@@ -96,12 +98,12 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
 
   const createUser = async () => {
     if (!newUser.login || !newUser.password) {
-      setError('Le login et le mot de passe sont requis');
+      setError(t('modals.vpn.credsRequired'));
       return;
     }
 
     if (newUser.password.length < 8 || newUser.password.length > 32) {
-      setError('Le mot de passe doit contenir entre 8 et 32 caractères');
+      setError(t('modals.vpn.passwordLength'));
       return;
     }
 
@@ -120,38 +122,38 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
       const response = await api.post<VpnUser>('/api/settings/vpn/users', userData);
 
       if (response.success) {
-        setSuccessMessage('Utilisateur créé avec succès');
+        setSuccessMessage(t('modals.vpn.userCreated'));
         setNewUser({ login: '', password: '', ip_reservation: '' });
         setTimeout(() => setSuccessMessage(null), 3000);
         fetchData();
       } else {
-        setError(response.error?.message || 'Erreur lors de la création');
+        setError(response.error?.message || t('modals.vpn.createError'));
       }
     } catch (err) {
       console.error('[VPN] Create user error:', err);
-      setError('Erreur lors de la création de l\'utilisateur');
+      setError(t('modals.vpn.createError'));
     } finally {
       setSavingUser(false);
     }
   };
 
   const deleteUser = async (login: string) => {
-    if (!confirm(`Supprimer l'utilisateur "${login}" ?`)) return;
+    if (!confirm(t('modals.vpn.confirmDeleteUser', { login }))) return;
 
     setError(null);
     try {
       const response = await api.delete(`/api/settings/vpn/users/${login}`);
 
       if (response.success) {
-        setSuccessMessage('Utilisateur supprimé');
+        setSuccessMessage(t('modals.vpn.userDeleted'));
         setTimeout(() => setSuccessMessage(null), 3000);
         fetchData();
       } else {
-        setError(response.error?.message || 'Erreur lors de la suppression');
+        setError(response.error?.message || t('modals.vpn.deleteError'));
       }
     } catch (err) {
       console.error('[VPN] Delete user error:', err);
-      setError('Erreur lors de la suppression');
+      setError(t('modals.vpn.deleteError'));
     }
   };
 
@@ -164,15 +166,15 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
       const response = await api.post(`/api/settings/vpn/servers/${serverId}/${action}`);
 
       if (response.success) {
-        setSuccessMessage(`Serveur ${action === 'start' ? 'démarré' : 'arrêté'}`);
+        setSuccessMessage(action === 'start' ? t('modals.vpn.serverStarted') : t('modals.vpn.serverStopped'));
         setTimeout(() => setSuccessMessage(null), 3000);
         setTimeout(fetchData, 500);
       } else {
-        setError(response.error?.message || 'Erreur lors de l\'opération');
+        setError(response.error?.message || t('modals.vpn.opError'));
       }
     } catch (err) {
       console.error('[VPN] Toggle server error:', err);
-      setError('Erreur lors de l\'opération');
+      setError(t('modals.vpn.opError'));
     } finally {
       setTogglingServer(null);
     }
@@ -183,7 +185,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
       window.open(`/api/settings/vpn/servers/${serverId}/download/${login}`, '_blank');
     } catch (err) {
       console.error('[VPN] Download config error:', err);
-      setError('Erreur lors du téléchargement de la configuration');
+      setError(t('modals.vpn.downloadConfigError'));
     }
   };
 
@@ -221,10 +223,10 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
 
   const getServerDescription = (serverId: string): string => {
     const descriptions: Record<string, string> = {
-      'openvpn_routed': 'Accès routé au réseau local',
-      'openvpn_bridge': 'Accès en pont au réseau (même sous-réseau)',
-      'pptp': 'Protocole legacy - Non recommandé',
-      'wireguard': 'Protocole moderne, rapide et sécurisé'
+      'openvpn_routed': t('modals.vpn.descRouted'),
+      'openvpn_bridge': t('modals.vpn.descBridge'),
+      'pptp': t('modals.vpn.descPptp'),
+      'wireguard': t('modals.vpn.descWireguard')
     };
     return descriptions[serverId] || '';
   };
@@ -247,11 +249,11 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
 
   const getServerStateLabel = (state: string): string => {
     switch (state) {
-      case 'started': return 'Actif';
-      case 'starting': return 'Démarrage...';
-      case 'stopping': return 'Arrêt...';
-      case 'error': return 'Erreur';
-      default: return 'Arrêté';
+      case 'started': return t('modals.vpn.stateActive');
+      case 'starting': return t('modals.vpn.stateStarting');
+      case 'stopping': return t('modals.vpn.stateStopping');
+      case 'error': return t('common.error');
+      default: return t('modals.vpn.stateStopped');
     }
   };
 
@@ -267,8 +269,8 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
               <Shield size={20} className="text-blue-400" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-white">Serveur VPN</h2>
-              <p className="text-xs text-gray-500">Gestion des serveurs et utilisateurs VPN</p>
+              <h2 className="text-lg font-semibold text-white">{t('modals.vpn.title')}</h2>
+              <p className="text-xs text-gray-500">{t('modals.vpn.subtitle')}</p>
             </div>
           </div>
           <button
@@ -290,7 +292,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
             }`}
           >
             <Server size={16} />
-            Serveurs
+            {t('modals.vpn.tabServers')}
           </button>
           <button
             onClick={() => setActiveTab('users')}
@@ -301,7 +303,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
             }`}
           >
             <Users size={16} />
-            Utilisateurs
+            {t('modals.vpn.tabUsers')}
           </button>
           <button
             onClick={() => setActiveTab('connections')}
@@ -312,7 +314,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
             }`}
           >
             <Wifi size={16} />
-            Connexions
+            {t('modals.vpn.tabConnections')}
           </button>
         </div>
 
@@ -342,11 +344,11 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
               {activeTab === 'server' && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm text-gray-400">Serveurs VPN disponibles</h3>
+                    <h3 className="text-sm text-gray-400">{t('modals.vpn.availableServers')}</h3>
                     <button
                       onClick={fetchData}
                       className="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white transition-colors"
-                      title="Actualiser"
+                      title={t('common.refresh')}
                     >
                       <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                     </button>
@@ -380,7 +382,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                                 onClick={() => toggleServer(server.name, server.state)}
                                 disabled={togglingServer === server.name || server.state === 'starting' || server.state === 'stopping'}
                                 className="p-2 rounded-lg transition-colors hover:bg-gray-700 disabled:opacity-50"
-                                title={server.state === 'started' ? 'Arrêter' : 'Démarrer'}
+                                title={server.state === 'started' ? t('modals.vpn.stop') : t('modals.vpn.start')}
                               >
                                 {togglingServer === server.name ? (
                                   <Loader2 size={18} className="text-blue-400 animate-spin" />
@@ -394,7 +396,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                           {server.name === 'pptp' && server.state === 'started' && (
                             <div className="mt-3 p-2 bg-yellow-900/20 border border-yellow-700/50 rounded-lg">
                               <p className="text-xs text-yellow-400">
-                                ⚠️ PPTP est considéré comme non sécurisé. Préférez WireGuard ou OpenVPN.
+                                {t('modals.vpn.pptpWarning')}
                               </p>
                             </div>
                           )}
@@ -404,16 +406,16 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                   ) : (
                     <div className="text-center py-8 text-gray-500">
                       <Server size={40} className="mx-auto mb-3 opacity-50" />
-                      <p className="text-sm">Aucun serveur VPN disponible</p>
-                      <p className="text-xs mt-1">Vérifiez que votre Freebox supporte les serveurs VPN</p>
+                      <p className="text-sm">{t('modals.vpn.noServers')}</p>
+                      <p className="text-xs mt-1">{t('modals.vpn.noServersHint')}</p>
                     </div>
                   )}
 
                   <div className="p-4 bg-blue-900/20 border border-blue-700/50 rounded-lg">
                     <p className="text-xs text-blue-400">
-                      <strong>WireGuard</strong> : Protocole moderne recommandé<br />
-                      <strong>OpenVPN</strong> : Compatible avec plus de clients<br />
-                      <strong>PPTP</strong> : À éviter - non sécurisé
+                      <strong>WireGuard</strong> : {t('modals.vpn.tipWireguard')}<br />
+                      <strong>OpenVPN</strong> : {t('modals.vpn.tipOpenvpn')}<br />
+                      <strong>PPTP</strong> : {t('modals.vpn.tipPptp')}
                     </p>
                   </div>
                 </div>
@@ -425,7 +427,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                   <div className="p-4 bg-[#1a1a1a] rounded-xl border border-gray-800 space-y-3">
                     <h3 className="text-sm font-medium text-white flex items-center gap-2">
                       <Plus size={16} className="text-blue-400" />
-                      Nouvel utilisateur
+                      {t('modals.vpn.newUser')}
                     </h3>
 
                     <div className="grid grid-cols-2 gap-3">
@@ -435,12 +437,12 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                           type="text"
                           value={newUser.login}
                           onChange={(e) => setNewUser({ ...newUser, login: e.target.value })}
-                          placeholder="nom_utilisateur"
+                          placeholder={t('modals.vpn.username')}
                           className="w-full px-3 py-2 bg-[#252525] border border-gray-700 rounded-lg text-white text-sm placeholder-gray-600 focus:outline-none focus:border-blue-500"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-gray-500 mb-1">Mot de passe * (8-32 car.)</label>
+                        <label className="block text-xs text-gray-500 mb-1">{t('modals.vpn.passwordLabel')}</label>
                         <div className="relative">
                           <input
                             type={showPassword ? 'text' : 'password'}
@@ -461,7 +463,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                     </div>
 
                     <div>
-                      <label className="block text-xs text-gray-500 mb-1">IP réservée (optionnel)</label>
+                      <label className="block text-xs text-gray-500 mb-1">{t('modals.vpn.reservedIp')}</label>
                       <input
                         type="text"
                         value={newUser.ip_reservation}
@@ -481,14 +483,14 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                       ) : (
                         <Plus size={16} />
                       )}
-                      Créer l'utilisateur
+                      {t('modals.vpn.createUser')}
                     </button>
                   </div>
 
                   {users.length > 0 ? (
                     <div className="space-y-2">
                       <h3 className="text-sm text-gray-400 px-1">
-                        Utilisateurs ({users.length})
+                        {t('modals.vpn.usersCount', { count: users.length })}
                       </h3>
                       {users.map((user) => (
                         <div
@@ -516,7 +518,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                                   if (openVpnServer) downloadConfig(user.login, openVpnServer.name);
                                 }}
                                 className="p-2 text-gray-500 hover:text-blue-400 hover:bg-blue-500/10 rounded-lg transition-colors"
-                                title="Télécharger config OpenVPN"
+                                title={t('modals.vpn.downloadOvpn')}
                               >
                                 <Download size={16} />
                               </button>
@@ -524,7 +526,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                             <button
                               onClick={() => copyToClipboard(user.login, user.login)}
                               className="p-2 text-gray-500 hover:text-white hover:bg-gray-700 rounded-lg transition-colors"
-                              title="Copier le login"
+                              title={t('modals.vpn.copyLogin')}
                             >
                               {copiedLogin === user.login ? (
                                 <Check size={16} className="text-emerald-400" />
@@ -535,7 +537,7 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                             <button
                               onClick={() => deleteUser(user.login)}
                               className="p-2 text-gray-500 hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
-                              title="Supprimer"
+                              title={t('common.delete')}
                             >
                               <Trash2 size={16} />
                             </button>
@@ -546,8 +548,8 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                   ) : (
                     <div className="text-center py-8 text-gray-500">
                       <Users size={40} className="mx-auto mb-3 opacity-50" />
-                      <p className="text-sm">Aucun utilisateur VPN configuré</p>
-                      <p className="text-xs mt-1">Créez un utilisateur pour activer l'accès VPN</p>
+                      <p className="text-sm">{t('modals.vpn.noUsers')}</p>
+                      <p className="text-xs mt-1">{t('modals.vpn.noUsersHint')}</p>
                     </div>
                   )}
                 </div>
@@ -557,11 +559,11 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
               {activeTab === 'connections' && (
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm text-gray-400">Connexions actives</h3>
+                    <h3 className="text-sm text-gray-400">{t('modals.vpn.activeConnections')}</h3>
                     <button
                       onClick={fetchData}
                       className="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white transition-colors"
-                      title="Actualiser"
+                      title={t('common.refresh')}
                     >
                       <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
                     </button>
@@ -585,26 +587,26 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                               </div>
                             </div>
                             <span className="px-2 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-xs">
-                              Connecté
+                              {t('app.dashboard.connected')}
                             </span>
                           </div>
                           <div className="grid grid-cols-4 gap-4 text-xs">
                             <div>
-                              <span className="text-gray-500">IP source</span>
+                              <span className="text-gray-500">{t('modals.vpn.sourceIp')}</span>
                               <p className="text-white font-mono mt-0.5">{conn.src_ip}</p>
                             </div>
                             <div>
-                              <span className="text-gray-500">IP locale</span>
+                              <span className="text-gray-500">{t('modals.vpn.localIp')}</span>
                               <p className="text-white font-mono mt-0.5">{conn.local_ip || '--'}</p>
                             </div>
                             <div>
-                              <span className="text-gray-500">Trafic</span>
+                              <span className="text-gray-500">{t('modals.vpn.traffic')}</span>
                               <p className="text-white mt-0.5">
                                 ↓{formatBytes(conn.rx_bytes)} ↑{formatBytes(conn.tx_bytes)}
                               </p>
                             </div>
                             <div>
-                              <span className="text-gray-500">Durée</span>
+                              <span className="text-gray-500">{t('modals.vpn.duration')}</span>
                               <p className="text-white mt-0.5">{formatDuration(conn.auth_time)}</p>
                             </div>
                           </div>
@@ -614,8 +616,8 @@ export const VpnModal: React.FC<VpnModalProps> = ({ isOpen, onClose }) => {
                   ) : (
                     <div className="text-center py-8 text-gray-500">
                       <Wifi size={40} className="mx-auto mb-3 opacity-50" />
-                      <p className="text-sm">Aucune connexion VPN active</p>
-                      <p className="text-xs mt-1">Les clients connectés apparaîtront ici</p>
+                      <p className="text-sm">{t('modals.vpn.noConnections')}</p>
+                      <p className="text-xs mt-1">{t('modals.vpn.noConnectionsHint')}</p>
                     </div>
                   )}
                 </div>

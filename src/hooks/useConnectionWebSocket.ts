@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useConnectionStore } from '../stores/connectionStore';
 import { useSystemStore } from '../stores/systemStore';
+import { getLocale } from '../i18n';
 import type { ConnectionStatus } from '../types/api';
 
 interface SystemStatusData {
@@ -92,7 +93,7 @@ export function useConnectionWebSocket(options: UseConnectionWebSocketOptions = 
           // Update the store directly
           useConnectionStore.setState((state) => {
             const newPoint = {
-              time: new Date().toLocaleTimeString('fr-FR', {
+              time: new Date().toLocaleTimeString(getLocale(), {
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit'
@@ -128,7 +129,7 @@ export function useConnectionWebSocket(options: UseConnectionWebSocketOptions = 
             }
 
             const newPoint = {
-              time: new Date().toLocaleTimeString('fr-FR', {
+              time: new Date().toLocaleTimeString(getLocale(), {
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit'

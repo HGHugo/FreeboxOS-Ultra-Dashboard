@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Router, Wifi, Check, X, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
 import { useAuthStore } from '../../stores/authStore';
+import { useTranslation } from '../../i18n';
 
 interface LoginModalProps {
   isOpen: boolean;
@@ -42,6 +43,7 @@ const isAuthTokenError = (error: string | null): boolean => {
 };
 
 export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
+  const { t } = useTranslation();
   const {
     isRegistered,
     isRegistering,
@@ -87,13 +89,13 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
   const getStatusMessage = () => {
     switch (registrationStatus) {
       case 'pending':
-        return 'Veuillez valider sur l\'écran de la Freebox...';
+        return t('login.status.pending');
       case 'granted':
-        return 'Autorisation accordée !';
+        return t('login.status.granted');
       case 'denied':
-        return 'Autorisation refusée';
+        return t('login.status.denied');
       case 'timeout':
-        return 'Délai dépassé';
+        return t('login.status.timeout');
       default:
         return '';
     }
@@ -123,11 +125,11 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
           <div className="w-16 h-16 mx-auto mb-4 bg-[#1a1a1a] rounded-full flex items-center justify-center border border-gray-700">
             <Router size={32} className="text-gray-400" />
           </div>
-          <h2 className="text-xl font-bold text-white">Connexion Freebox</h2>
+          <h2 className="text-xl font-bold text-white">{t('login.title')}</h2>
           <p className="text-sm text-gray-500 mt-1">
             {isRegistered
-              ? 'Application enregistrée. Cliquez pour vous connecter.'
-              : 'Enregistrez l\'application sur votre Freebox'
+              ? t('login.registeredSubtitle')
+              : t('login.unregisteredSubtitle')
             }
           </p>
         </div>
@@ -147,7 +149,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
               {showResetButton && (
                 <div className="mt-3 pt-3 border-t border-red-800/50">
                   <p className="text-xs text-gray-400 mb-2">
-                    Le token d'authentification semble invalide ou l'application est déjà enregistrée sur la Freebox mais pas sur ce serveur.
+                    {t('login.tokenErrorHint')}
                   </p>
                   <button
                     onClick={handleReset}
@@ -159,7 +161,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
                     ) : (
                       <RefreshCw size={14} />
                     )}
-                    Réinitialiser et ré-enregistrer
+                    {t('login.resetAndRegister')}
                   </button>
                 </div>
               )}
@@ -168,7 +170,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
 
           {/* URL Selection */}
           <div className="space-y-3">
-            <label className="text-sm text-gray-400">Adresse de la Freebox</label>
+            <label className="text-sm text-gray-400">{t('login.addressLabel')}</label>
 
             {/* Tabs for URL type */}
             <div className="flex gap-2">
@@ -191,7 +193,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
                     : 'bg-[#1a1a1a] text-gray-400 hover:bg-[#252525]'
                 }`}
               >
-                IP Locale
+                {t('login.localIp')}
               </button>
             </div>
 
@@ -222,9 +224,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
               <p className="text-sm text-gray-300 text-center">{getStatusMessage()}</p>
               {registrationStatus === 'pending' && (
                 <p className="text-xs text-gray-500 text-center">
-                  Un message apparaît sur l'écran LCD de votre Freebox.
+                  {t('login.lcdHint1')}
                   <br />
-                  Utilisez les flèches pour sélectionner "Oui" et valider.
+                  {t('login.lcdHint2')}
                 </p>
               )}
             </div>
@@ -243,25 +245,25 @@ export const LoginModal: React.FC<LoginModalProps> = ({ isOpen }) => {
             {isLoading ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 size={16} className="animate-spin" />
-                Connexion...
+                {t('login.connecting')}
               </span>
             ) : isRegistering && registrationStatus === 'pending' ? (
               <span className="flex items-center justify-center gap-2">
                 <Loader2 size={16} className="animate-spin" />
-                En attente de validation...
+                {t('login.waiting')}
               </span>
             ) : isRegistered ? (
-              'Se connecter'
+              t('login.connect')
             ) : (
-              'Enregistrer l\'application'
+              t('login.register')
             )}
           </button>
 
           {/* Help text */}
           <p className="text-xs text-gray-500 text-center">
             {isRegistered
-              ? 'L\'application est déjà autorisée sur votre Freebox.'
-              : 'Cette opération ne doit être effectuée qu\'une seule fois.'}
+              ? t('login.helpRegistered')
+              : t('login.helpUnregistered')}
           </p>
         </div>
       </div>

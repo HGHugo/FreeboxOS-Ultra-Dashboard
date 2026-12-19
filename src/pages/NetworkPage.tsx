@@ -20,6 +20,7 @@ import { useLanStore } from '../stores/lanStore';
 import { useConnectionStore } from '../stores/connectionStore';
 import { useCapabilitiesStore } from '../stores/capabilitiesStore';
 import { formatSpeed } from '../utils/constants';
+import { useTranslation } from '../i18n';
 import type { Device } from '../types';
 
 interface NetworkPageProps {
@@ -469,6 +470,7 @@ function computeLayout(
 
 // ──── Main page ────
 export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
+  const { t } = useTranslation();
   const { devices, fetchDevices } = useLanStore();
   const { status } = useConnectionStore();
   const { capabilities } = useCapabilitiesStore();
@@ -600,11 +602,11 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
             >
               <ChevronLeft size={20} />
             </button>
-            <h1 className="text-lg font-bold text-white">Réseau</h1>
+            <h1 className="text-lg font-bold text-white">{t('footer.network')}</h1>
             <div className="flex items-center gap-3 ml-4 text-xs text-gray-500">
               <span className="flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                {activeCount} actifs
+                {t('pages.network.activeCount', { count: activeCount })}
               </span>
               <span className="flex items-center gap-1">
                 <Wifi size={10} className="text-blue-400" />
@@ -625,12 +627,12 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
                   : 'bg-[#151515] border-gray-700 text-gray-400'
               }`}
             >
-              {filter === 'active' ? 'Actifs uniquement' : 'Tous les appareils'}
+              {filter === 'active' ? t('pages.network.activeOnly') : t('pages.network.allDevices')}
             </button>
             <button
               onClick={() => fetchDevices()}
               className="p-2 hover:bg-gray-800 rounded-lg transition-colors text-gray-400 hover:text-white"
-              title="Rafraîchir"
+              title={t('common.refresh')}
             >
               <RefreshCw size={16} />
             </button>
@@ -737,7 +739,7 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
           <button
             onClick={resetView}
             className="p-2 hover:bg-gray-700 rounded-lg transition-colors text-gray-400 hover:text-white"
-            title="Recentrer"
+            title={t('pages.network.recenter')}
           >
             <Maximize size={16} />
           </button>
@@ -755,11 +757,11 @@ export const NetworkPage: React.FC<NetworkPageProps> = ({ onBack }) => {
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-5 h-0.5 bg-gray-600 rounded-full inline-block" />
-            <span className="text-gray-400">Hors-ligne</span>
+            <span className="text-gray-400">{t('widgets.devices.offline')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-blue-500 inline-block animate-pulse" />
-            <span className="text-gray-400">Flux actif</span>
+            <span className="text-gray-400">{t('pages.network.activeFlow')}</span>
           </div>
         </div>
       </div>
